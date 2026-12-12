@@ -1,0 +1,14 @@
+{
+  "id": "./master.html",
+  "name": "顧客マスタ編集",
+  "short_name": "顧客マスタ",
+  "start_url": "./master.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1eff5",
+  "theme_color": "#3d2f5f",
+  "icons": [
+    {"src": "icon-master-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-master-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

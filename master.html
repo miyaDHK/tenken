@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#3d2f5f">
+<title>顧客マスタ編集</title>
+<link rel="manifest" href="manifest-master.json">
+<link rel="icon" href="icon-master-192.png">
+<link rel="apple-touch-icon" href="icon-master-192.png">
+<style>
+:root{--fs:20px;--ink:#111;--sub:#444;--line:#9aa4b2;--bg:#f1eff5;--card:#fff;--pri:#3d2f5f;--pri2:#5b4a8e;--warn:#b42318;--warnbg:#fde8e6;--infobg:#fff4d6;--ok:#1d6b35}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Hiragino Sans",sans-serif;font-size:var(--fs);line-height:1.45;-webkit-text-size-adjust:100%}
+button{font:inherit;font-size:.95em;min-height:52px;padding:6px 14px;border-radius:10px;border:2px solid var(--pri);background:#fff;color:var(--pri);font-weight:700;cursor:pointer}
+button.pri{background:var(--pri);color:#fff}
+button.save{background:var(--warn);color:#fff;border-color:var(--warn)}
+button.sm{min-height:42px;font-size:.78em;padding:4px 10px}
+button.danger{color:var(--warn);border-color:var(--warn)}
+.hidden{display:none!important}
+header.bar{position:sticky;top:0;z-index:20;background:var(--pri);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px}
+header.bar h1{font-size:1.02em;margin:0;flex:1;line-height:1.3;word-break:break-all}
+header.bar button{border-color:#fff;background:transparent;color:#fff;min-height:46px;padding:4px 12px}
+main{padding:12px 12px 120px}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:2px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px}
+.foot button{flex:1}
+.card{background:var(--card);border-radius:12px;border:2px solid #dcd8e5;padding:12px 14px;margin-bottom:12px}
+.card h2{font-size:1.02em;margin:0 0 6px}
+.note{font-size:.78em;color:var(--sub)}
+.btncol{display:flex;flex-direction:column;gap:10px}
+.search{width:100%;font-size:1.05em;padding:12px 14px;border:2px solid var(--line);border-radius:10px;margin-bottom:10px}
+.tabs{display:flex;gap:8px;margin-bottom:10px}.tabs button{flex:1;min-height:46px;font-size:.85em}.tabs button.on{background:var(--pri);color:#fff}
+.ubanner{background:var(--warnbg);border:2px solid var(--warn);color:var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-weight:700}
+.ubanner .names{font-weight:400;font-size:.8em;margin-top:4px;color:#7a1b12}
+.cust{background:var(--card);border-radius:12px;border:2px solid #dcd8e5;padding:12px 14px;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+.cust .l{flex:1;min-width:0}.cust .nm{font-weight:700;line-height:1.35}.cust .meta{font-size:.78em;color:var(--sub)}
+.cust.off{opacity:.6}
+.badge{font-size:.7em;font-weight:700;padding:3px 8px;border-radius:8px;white-space:nowrap;border:2px solid}
+.b-chg{color:var(--warn);border-color:var(--warn);background:var(--warnbg)}
+.b-new{color:var(--ok);border-color:var(--ok);background:#e6f4ea}
+.b-off{color:#555;border-color:#999;background:#eee}
+.sec{background:var(--card);border-radius:12px;border:2px solid #dcd8e5;margin-bottom:12px}
+.sec>.gh{padding:12px 14px 4px;font-weight:700;color:var(--pri)}
+.sec>.body{padding:0 12px 10px}
+.fld{border-top:1px solid #ebe8f0;padding:10px 0}.fld:first-child{border-top:none}
+.lab{font-weight:700;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.lab .u{font-weight:400;color:var(--sub);font-size:.8em}
+.lab .chg{font-size:.7em;color:var(--warn)}
+.row{display:flex;gap:8px;margin-top:4px}
+.row input,.row textarea{flex:1;min-width:0;font:inherit;font-size:1.05em;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:#fff}
+.row input{height:54px}
+.row textarea{min-height:70px;font-size:.85em}
+.row input:focus,.row textarea:focus{outline:3px solid var(--pri2);border-color:var(--pri2)}
+.row button{min-width:52px;padding:4px 8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.opts button{min-width:60px;flex:0 0 auto;min-height:48px}
+.opts button.on{background:var(--pri);color:#fff}
+.was{font-size:.75em;color:var(--sub);margin-top:2px}
+.trcard{border:2px solid #b9b0d0;border-radius:12px;margin:10px 0;overflow:hidden}
+.trcard .th{background:var(--pri);color:#fff;padding:8px 12px;font-weight:700;display:flex;align-items:center;gap:8px}
+.trcard .th span{flex:1}
+.trcard .th button{border-color:#fff;color:#fff;background:transparent;min-height:38px}
+.trcard .tb{padding:0 12px 6px}
+.msg{font-size:.8em;margin-top:6px;padding:6px 10px;border-radius:8px;font-weight:700;background:var(--warnbg);color:var(--warn)}
+.info{font-size:.8em;margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--infobg);color:#6b4500}
+label.chk{display:flex;gap:10px;align-items:center;margin:6px 0}label.chk input{width:28px;height:28px}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#222;color:#fff;padding:12px 18px;border-radius:12px;z-index:60;font-size:.85em;max-width:90vw}
+</style>
+</head>
+<body>
+<header class="bar"><button id="backBtn" class="hidden">←</button><h1 id="title">顧客マスタ編集</h1><button id="menuBtn">ファイル</button></header>
+<main id="view"></main>
+<div class="foot hidden" id="foot"></div>
+<input type="file" id="fCsv" accept=".csv,text/csv,text/comma-separated-values" class="hidden">
+<script>
+"use strict";
+const APP_VER="v1-2";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const blank=v=>v==null||String(v).trim()==="";
+const pad=n=>String(n).padStart(2,"0");
+function toast(t,ms){document.querySelectorAll(".toast").forEach(x=>x.remove());const el=document.createElement("div");el.className="toast";el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),ms||2500)}
+function normKey(s){return String(s||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"").replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60))}
+
+/* ===== CSV（本体アプリと同じ書き方） ===== */
+function csvEsc(v){if(v==null)return "";let s=String(v);if(/[",\r\n]/.test(s)||/^\s|\s$/.test(s))s='"'+s.replace(/"/g,'""')+'"';return s}
+function xlSafe(v){const t=String(v??"");return /^\s*\d{1,4}\s*[\/\-]\s*\d{1,4}(\s*[\/\-]\s*\d{1,4})?\s*$/.test(t)||/^0\d+$/.test(t)||/^\d{12,}$/.test(t)?`="${t}"`:t}
+function toCsvX(rows){return rows.map(r=>r.map(x=>csvEsc(xlSafe(x))).join(",")).join("\r\n")}
+function unXl(rows){return rows.map(r=>r.map(c=>typeof c==="string"?c.replace(/^="([\s\S]*)"$/,"$1"):c))}
+function parseCsv(text){
+  const rows=[];let row=[],f="",q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===","){row.push(f);f=""}
+    else if(ch==="\n"){row.push(f.replace(/\r$/,""));rows.push(row);row=[];f=""}
+    else f+=ch;
+  }
+  if(f!==""||row.length){row.push(f.replace(/\r$/,""));rows.push(row)}
+  return rows.filter(r=>r.some(x=>x!==""));
+}
+async function readTextAuto(file){
+  const buf=new Uint8Array(await file.arrayBuffer());
+  let t;try{t=new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(e){t=new TextDecoder("shift_jis").decode(buf)}
+  return t.replace(/^﻿/,"");
+}
+
+/* ===== データ ===== */
+// M.header：列名の並び（読み込んだCSVのまま。知らない列も残す）
+// M.rows：顧客ごとの値の配列　M.orig：読み込んだ時点（または書き出した時点）の内容
+let M={header:[],rows:[],orig:{},fileName:"",loadedAt:""};
+let saveT=null;
+function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem("kme_state",JSON.stringify(M))}catch(e){toast("このスマホに一時保存できませんでした")}},300)}
+function restore(){try{const s=localStorage.getItem("kme_state");if(s)M=JSON.parse(s)}catch(e){}}
+const ix=col=>M.header.indexOf(col);
+function ensureCol(col){if(ix(col)<0){M.header.push(col);for(const r of M.rows)r.push("")}return ix(col)}
+function padRow(r){while(r.length<M.header.length)r.push("");return r}
+function g(r,col){const i=ix(col);return i<0?"":(r[i]??"")}
+function s(r,col,v){const i=ensureCol(col);padRow(r);r[i]=v;persist()}
+const idOf=r=>String(g(r,"顧客番号")).trim();
+const nameOf=r=>String(g(r,"事業所名")).trim();
+function rowById(id){return M.rows.find(r=>idOf(r)===id)}
+function nextId(){let n=0;for(const r of M.rows){const m=idOf(r).match(/^C(\d+)$/);if(m)n=Math.max(n,+m[1])}for(const id of Object.keys(M.orig)){const m=id.match(/^C(\d+)$/);if(m)n=Math.max(n,+m[1])}return "C"+String(n+1).padStart(3,"0")}
+const TRF=["名称","相数","容量kVA","電圧V","電流の測り方","CT比","結線"];
+function trCount(r){let n=0;for(const col of M.header){const m=col.match(/^TR(\d+)名称$/);if(m&&!blank(g(r,col)))n=Math.max(n,+m[1])}return n}
+function snapshot(){M.orig={};for(const r of M.rows)M.orig[idOf(r)]=Object.fromEntries(M.header.map((h,i)=>[h,r[i]??""]))}
+function rowObj(r){return Object.fromEntries(M.header.map((h,i)=>[h,r[i]??""]))}
+function isChanged(r){const o=M.orig[idOf(r)];if(!o)return "new";for(const h of M.header){if(String(r[ix(h)]??"")!==String(o[h]??""))return "chg"}return ""}
+function changes(){
+  const chg=M.rows.filter(r=>isChanged(r)==="chg"),add=M.rows.filter(r=>isChanged(r)==="new");
+  const ids=new Set(M.rows.map(idOf));const del=Object.entries(M.orig).filter(([id])=>!ids.has(id)).map(([,o])=>o["事業所名"]);
+  return {chg,add,del,n:chg.length+add.length+del.length};
+}
+const isOff=r=>{const st=String(g(r,"状態")).trim();return st!==""&&st!=="契約中"};
+
+/* ===== 読み込み・書き出し ===== */
+$("#fCsv").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{
+    const rows=unXl(parseCsv(await readTextAuto(f)));
+    const h=rows[0]||[];
+    if(h.includes("点検日")||h[0]==="区分"){alert("これは顧客マスタではありません（点検記録・設定のCSVです）");return}
+    if(!h.includes("事業所名")){alert("顧客マスタのCSVではないようです（「事業所名」の列がありません）");return}
+    if(changes().n&&!confirm("まだ書き出していない変更があります。捨てて、このCSVを開きますか？"))return;
+    M={header:h.slice(),rows:rows.slice(1).map(r=>{while(r.length<h.length)r.push("");return r}).filter(r=>!blank(r[h.indexOf("事業所名")])),orig:{},fileName:f.name,loadedAt:new Date().toISOString()};
+    ensureCol("顧客番号");
+    for(const r of M.rows)if(blank(idOf(r)))s(r,"顧客番号",nextId());
+    const dup=dupNames();
+    snapshot();persist();goHome();
+    toast(`読み込みました（顧客 ${M.rows.length}件）`);
+    if(dup.length)alert("同じ名前の顧客があります。本体アプリでは名前で記録を結びつけるので、名前を変えてください：\n"+dup.join("\n"));
+  }catch(err){alert("読み込めませんでした："+err.message)}
+};
+function dupNames(){const c={};for(const r of M.rows){const k=nameOf(r);c[k]=(c[k]||0)+1}return Object.keys(c).filter(k=>c[k]>1)}
+function stamp(){const d=new Date();return String(d.getFullYear()).slice(2)+pad(d.getMonth()+1)+pad(d.getDate())+"_"+pad(d.getHours())+pad(d.getMinutes())}
+async function exportCsv(){
+  const bad=M.rows.filter(r=>blank(nameOf(r)));if(bad.length){alert("事業所名が空の顧客があります。名前を入れてください");return}
+  const dup=dupNames();if(dup.length){alert("同じ名前の顧客があります。名前を変えてから書き出してください：\n"+dup.join("\n"));return}
+  const text="﻿"+toCsvX([M.header,...M.rows.map(r=>padRow(r.slice()).slice(0,M.header.length))]);
+  const name="顧客マスタ_"+stamp()+".csv";
+  const file=new File([text],name,{type:"text/csv"});
+  let shared=false;
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:name});shared=true}catch(e){if(e.name==="AbortError")shared=true}
+  }
+  if(!shared){const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);alert(`「ダウンロード」フォルダに ${name} を保存しました。\nOneDriveアプリからアップロードしてください。`)}
+  if(confirm("OneDriveに保存できましたか？\n「OK」で変更の印を消します。\n（やめた・失敗したときは「キャンセル」）")){snapshot();persist();goHome()}
+}
+
+/* ===== 画面 ===== */
+let screen="home",tab="act",curId=null,lastQ="";
+function setBar(t,back){$("#title").textContent=t;$("#backBtn").classList.toggle("hidden",!back)}
+function setFoot(h){const f=$("#foot");if(!h){f.classList.add("hidden");f.innerHTML="";return}f.innerHTML=h;f.classList.remove("hidden")}
+$("#backBtn").onclick=()=>leaveEdit();
+$("#menuBtn").onclick=()=>fileMenu();
+
+function fileMenu(){
+  const ch=changes();
+  const sh=document.createElement("div");sh.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end";
+  sh.innerHTML=`<div style="background:#fff;width:100%;border-radius:16px 16px 0 0;padding:16px"><h3 style="margin:0 0 8px;font-size:1em">ファイル</h3>
+   <p class="note">開いているファイル：${esc(M.fileName||"なし")}<br>顧客 ${M.rows.length}件／変更 ${ch.n}件　（${APP_VER}）</p>
+   <div class="btncol"><button class="pri" id="mOpen">顧客マスタCSVを開く</button>${M.rows.length?`<button class="${ch.n?"save":""}" id="mExp">CSVを書き出す（OneDriveへ）</button>`:""}<button id="mMain">月次点検アプリへ</button><button id="mClose">閉じる</button></div></div>`;
+  document.body.appendChild(sh);
+  sh.onclick=e=>{if(e.target===sh)sh.remove()};
+  sh.querySelector("#mClose").onclick=()=>sh.remove();
+  sh.querySelector("#mMain").onclick=()=>{location.href="index.html"};
+  sh.querySelector("#mOpen").onclick=()=>{sh.remove();$("#fCsv").click()};
+  const ex=sh.querySelector("#mExp");if(ex)ex.onclick=()=>{sh.remove();exportCsv()};
+}
+
+function goHome(){
+  screen="home";curId=null;setBar("顧客マスタ編集",false);
+  const v=$("#view");
+  if(!M.rows.length){
+    setFoot("");
+    v.innerHTML=`<div class="card"><h2>はじめに</h2><p>月次点検アプリで保存した <b>顧客マスタ_〇〇.csv</b>（いちばん新しいもの）を開いてください。</p>
+     <div class="btncol"><button class="pri" id="hOpen">顧客マスタCSVを開く</button></div>
+     <p class="note">直したら「CSVを書き出す」でOneDriveへ。月次点検アプリの「設定 → CSVを読み込む」でそのCSVを読み込むと反映されます。</p></div>`;
+    $("#hOpen").onclick=()=>$("#fCsv").click();return;
+  }
+  const ch=changes();
+  setFoot(`<button id="fAdd">＋ 新しい顧客</button><button class="${ch.n?"save":"pri"}" id="fExp">CSVを書き出す</button>`);
+  $("#fAdd").onclick=addCustomer;$("#fExp").onclick=exportCsv;
+  const nm=[...ch.add.map(r=>"＋"+nameOf(r)),...ch.chg.map(r=>nameOf(r)),...ch.del.map(n=>"✕"+n)];
+  v.innerHTML=`${ch.n?`<div class="ubanner">まだ書き出していない変更 ${ch.n}件<div class="names">${esc(nm.join("／"))}</div></div>`:""}
+   <input class="search" id="q" placeholder="顧客名・番号で検索" autocomplete="off" value="${esc(lastQ)}">
+   <div class="tabs"><button id="tAct" class="${tab==="act"?"on":""}">契約中</button><button id="tAll" class="${tab==="all"?"on":""}">全部</button><button id="tChg" class="${tab==="chg"?"on":""}">変更あり</button></div>
+   <div id="list"></div><p class="note">ファイル：${esc(M.fileName)}</p>`;
+  $("#tAct").onclick=()=>{tab="act";goHome()};$("#tAll").onclick=()=>{tab="all";goHome()};$("#tChg").onclick=()=>{tab="chg";goHome()};
+  const q=$("#q");q.oninput=()=>{lastQ=q.value;renderList()};renderList();
+}
+function renderList(){
+  const nq=normKey(lastQ);
+  let rs=M.rows.slice();
+  if(nq)rs=rs.filter(r=>normKey(nameOf(r)+idOf(r)).includes(nq));
+  else if(tab==="act")rs=rs.filter(r=>!isOff(r));
+  else if(tab==="chg")rs=rs.filter(r=>isChanged(r));
+  $("#list").innerHTML=rs.length?rs.map(r=>{const c=isChanged(r);const off=isOff(r);
+    return `<div class="cust ${off?"off":""}" data-id="${esc(idOf(r))}"><div class="l"><div class="nm">${esc(nameOf(r)||"（名前なし）")}</div><div class="meta">${esc(idOf(r))}　頻度 ${esc(g(r,"頻度")||"―")}　TR ${trCount(r)}台</div></div>
+     ${c==="new"?`<span class="badge b-new">新規</span>`:c?`<span class="badge b-chg">変更</span>`:""}${off?`<span class="badge b-off">${esc(g(r,"状態"))}</span>`:""}</div>`}).join(""):`<p class="note">該当する顧客がありません。</p>`;
+  document.querySelectorAll(".cust").forEach(el=>el.onclick=()=>openEdit(el.dataset.id));
+}
+function addCustomer(){
+  const r=new Array(M.header.length).fill("");M.rows.push(r);
+  s(r,"顧客番号",nextId());s(r,"計器乗率","10");
+  openEdit(idOf(r));setTimeout(()=>{const i=document.querySelector('[data-c="事業所名"]');if(i)i.focus()},100);
+}
+
+/* ===== 編集画面の項目 ===== */
+const PRES=v=>blank(v)?"":(/[×✕xX]/.test(String(v))?"×":"○");
+const SECS=[
+ {t:"基本",f:[
+  {c:"事業所名",type:"text"},
+  {c:"状態",type:"opts",opts:[["","契約中"],["解約","解約"],["別管理","別管理"]],norm:v=>String(v).trim()==="契約中"?"":String(v).trim(),note:"解約・別管理は本体アプリの「今月の点検先」に出ません"},
+  {c:"頻度",type:"opts",opts:[["毎","毎月"],["奇","奇数月"],["偶","偶数月"],["隔","隔月"],["3","3か月"],["","なし"]],norm:v=>String(v).normalize("NFKC").trim()},
+  {c:"検針日",type:"num",unit:"日",ph:"例 15（なければ空欄）"},
+  {c:"契約電力",type:"num",unit:"kW",dash:1},
+  {c:"計器乗率",type:"num",unit:"倍",ph:"普通は 10"},
+ ]},
+ {t:"設備の有無",f:[
+  {c:"PAS",label:"区分開閉器（PAS）",type:"yn"},
+  {c:"避雷器",type:"yn"},
+  {c:"VCT",label:"計器用変成器（VCT）",type:"yn"},
+  {c:"絶監",label:"絶縁監視装置",type:"yn"},
+  {c:"PCB",type:"opts",opts:[["○","有"],["×","無"],["","不明"]],norm:PRES},
+  {c:"発電機",type:"opts",opts:[["","なし"],["常用","常用"],["非常用","非常用"]],norm:v=>String(v).trim()},
+ ]},
+ {t:"コンデンサ・リアクトル（容量。無ければ空欄）",f:[
+  {c:"C",label:"C1 コンデンサ",type:"text",unit:"kVar",ph:"例 30"},
+  {c:"L",label:"L1 リアクトル",type:"text",unit:"kVar"},
+  {c:"C2",label:"C2",type:"text",unit:"kVar"},
+  {c:"L2",label:"L2",type:"text",unit:"kVar"},
+  {c:"C3",label:"C3",type:"text",unit:"kVar"},
+  {c:"C4",label:"C4",type:"text",unit:"kVar"},
+ ]},
+ {t:"TR（変圧器）",tr:true},
+ {t:"用紙に出す固定の文",f:[
+  {c:"記事欄固定文",label:"記事欄の2行目",type:"area",note:"差し込み文字：{C1温度}{C2温度}{C3温度}{L1温度}{L2温度}{L3温度}{C1L1}{C2L2}{発報}{電波}{電圧}"},
+  {c:"備考1",type:"area"},
+  {c:"備考2",type:"area"},
+  {c:"PDFファイル名",type:"text",ph:"空欄なら「事業所名＋日付6桁」",note:"{mm}＝月2桁、{yymmdd}＝日付6桁、{事業所名} が使えます"},
+ ]},
+ {t:"料金の単価（空欄なら設定の標準）",f:[
+  {c:"基本料金単価",type:"num",unit:"円/kW"},
+  {c:"電力量料金単価",type:"num",unit:"円/kWh"},
+ ]},
+ {t:"入力のしかた",f:[
+  {c:"TR電圧まとめ",label:"TRの電圧をまとめて入力する",type:"chk"},
+ ]},
+];
+const TR_DEF=[
+ {k:"名称",type:"text",ph:"例 動力１"},
+ {k:"相数",type:"opts",opts:[["1","単相"],["3","三相"]],norm:v=>String(v).normalize("NFKC").trim()},
+ {k:"容量kVA",label:"容量",type:"text",unit:"kVA"},
+ {k:"電圧V",label:"電圧",type:"num",unit:"V",quick:["210","440"]},
+ {k:"結線",label:"結線（温度の欄の数）",type:"opts",opts:[["","自動"],["通常","通常"],["V","Ｖ結線"],["3台","単相3台"]],norm:v=>{const w=String(v).normalize("NFKC").trim();return w==="V"?"V":/^3/.test(w)?"3台":w==="通常"?"通常":""}},
+ {k:"電流の測り方",type:"opts",opts:[["","電流計"],["mA","CT2次(mA)"],["A","CT2次(A)"]],norm:v=>String(v).trim()},
+ {k:"CT比",type:"num",ph:"例 2000（CT2次のときだけ）"},
+];
+
+function fieldHTML(def,col,val,orig){
+  const label=def.label||def.k||def.c;
+  const changed=orig!==undefined&&String(val)!==String(orig??"");
+  const lab=`<div class="lab">${esc(label)}${def.unit?`<span class="u">${esc(def.unit)}</span>`:""}${changed?`<span class="chg">● 変更</span>`:""}</div>`;
+  const was=changed?`<div class="was">元：${esc(blank(orig)?"（空欄）":orig)}</div>`:"";
+  const note=def.note?`<div class="note">${esc(def.note)}</div>`:"";
+  let inner="";
+  if(def.type==="opts"||def.type==="yn"){
+    const opts=def.type==="yn"?[["○","有"],["×","無"]]:def.opts;
+    const cur=def.type==="yn"?PRES(val):(def.norm?def.norm(val):String(val));
+    inner=`<div class="opts">${opts.map(([k,l])=>`<button type="button" data-set="${esc(col)}" data-k="${esc(k)}" class="${cur===k?"on":""}">${esc(l)}</button>`).join("")}</div>`;
+    if(def.type==="yn"&&blank(val))inner+=`<div class="info">未設定です（本体アプリでは「有」扱い）</div>`;
+    if(def.type==="opts"&&!opts.some(([k])=>k===cur))inner+=`<div class="info">今の値：${esc(val)}（ボタンを押すと置き換わります）</div>`;
+  }else if(def.type==="chk"){
+    inner=`<label class="chk"><input type="checkbox" data-chk="${esc(col)}" ${blank(val)?"":"checked"}>する</label>`;
+    return `<div class="fld">${inner.replace("する",esc(label))}${changed?`<span class="lab"><span class="chg">● 変更</span></span>`:""}${note}</div>`;
+  }else if(def.type==="area"){
+    inner=`<div class="row"><textarea data-c="${esc(col)}" rows="2">${esc(val)}</textarea></div>`;
+  }else{
+    inner=`<div class="row"><input data-c="${esc(col)}" value="${esc(val)}" inputmode="${def.type==="num"?"decimal":"text"}" placeholder="${esc(def.ph||"")}" autocomplete="off" enterkeyhint="next">${def.dash?`<button type="button" data-dash="${esc(col)}">―</button>`:""}${(def.quick||[]).map(q=>`<button type="button" class="sm" data-quick="${esc(col)}" data-k="${q}">${q}</button>`).join("")}</div>`;
+  }
+  return `<div class="fld">${lab}${inner}${was}${note}</div>`;
+}
+function openEdit(id){
+  screen="edit";curId=id;
+  const r=rowById(id);if(!r){goHome();return}
+  setBar(nameOf(r)||"新しい顧客",true);
+  setFoot(`<button class="pri" id="fBack">一覧へ戻る</button>`);$("#fBack").onclick=()=>leaveEdit();
+  renderEdit();window.scrollTo(0,0);
+}
+function renderEdit(){
+  const r=rowById(curId);const o=M.orig[curId];const st=isChanged(r);
+  let h=`<div class="note" style="margin-bottom:8px">顧客番号 ${esc(curId)}${st==="new"?"（新しい顧客）":""}</div>`;
+  for(const sec of SECS){
+    h+=`<div class="sec"><div class="gh">${esc(sec.t)}</div><div class="body">`;
+    if(sec.tr){
+      const n=trCount(r);
+      if(!n)h+=`<p class="note">TRが登録されていません</p>`;
+      for(let i=1;i<=n;i++){
+        h+=`<div class="trcard"><div class="th"><span>TR${i}　${esc(g(r,`TR${i}名称`))}</span>${i===n?`<button class="sm" data-deltr="${i}">消す</button>`:""}</div><div class="tb">`;
+        for(const d of TR_DEF){const col=`TR${i}${d.k}`;h+=fieldHTML(d,col,g(r,col),o?(o[col]??""):undefined)}
+        h+=`</div></div>`;
+      }
+      h+=`<button id="addTr" style="width:100%">＋ TRを足す（TR${n+1}）</button><p class="note">TRの番号は過去の記録と結びついているので、並べ替えはできません。消せるのは最後のTRだけです（入れ替えのときは名前や容量を書き換えてください）。</p>`;
+    }else for(const d of sec.f)h+=fieldHTML(d,d.c,g(r,d.c),o?(o[d.c]??""):undefined);
+    h+=`</div></div>`;
+  }
+  h+=`<div class="card"><div class="btncol">${st==="chg"?`<button id="undo">この顧客の変更を取り消す（読み込んだ時に戻す）</button>`:""}<button class="danger" id="delC">この顧客を消す</button></div>
+   <p class="note">お客様が解約したときは、消さずに「状態」を「解約」にするのがおすすめです（過去の記録とつながったままになります）。</p></div>`;
+  $("#view").innerHTML=h;
+  bindEdit(r);
+}
+function bindEdit(r){
+  const v=$("#view");
+  v.querySelectorAll("[data-c]").forEach(el=>{
+    el.addEventListener("input",()=>{s(r,el.dataset.c,el.value);if(el.dataset.c==="事業所名")setBar(el.value||"新しい顧客",true)});
+    el.addEventListener("change",()=>{const val=el.value.trim();if(val!==el.value){el.value=val;s(r,el.dataset.c,val)}markOnly(el)});
+    if(el.tagName==="INPUT")el.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const all=[...v.querySelectorAll("input[data-c],textarea[data-c]")];const nx=all[all.indexOf(el)+1];if(nx){nx.focus();nx.scrollIntoView({block:"center",behavior:"smooth"})}else el.blur()}});
+  });
+  v.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{s(r,b.dataset.set,b.dataset.k);rerender()});
+  v.querySelectorAll("[data-chk]").forEach(b=>b.onchange=()=>{s(r,b.dataset.chk,b.checked?"1":"");rerender()});
+  v.querySelectorAll("[data-dash]").forEach(b=>b.onclick=()=>{s(r,b.dataset.dash,"―");rerender()});
+  v.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>{s(r,b.dataset.quick,b.dataset.k);rerender()});
+  const at=$("#addTr");if(at)at.onclick=()=>{const n=trCount(r)+1;for(const k of TRF)ensureCol(`TR${n}${k}`);s(r,`TR${n}名称`,"新しいTR");s(r,`TR${n}相数`,"3");s(r,`TR${n}電圧V`,"210");rerender();
+    setTimeout(()=>{const i=document.querySelector(`[data-c="TR${n}名称"]`);if(i){i.scrollIntoView({block:"center"});i.focus();i.select()}},60)};
+  v.querySelectorAll("[data-deltr]").forEach(b=>b.onclick=()=>{const n=+b.dataset.deltr;if(!confirm(`TR${n}（${g(r,`TR${n}名称`)}）を消しますか？`))return;for(const k of TRF)if(ix(`TR${n}${k}`)>=0)s(r,`TR${n}${k}`,"");rerender()});
+  const un=$("#undo");if(un)un.onclick=()=>{if(!confirm("この顧客の変更を取り消しますか？"))return;const o=M.orig[curId];for(const h of M.header)r[ix(h)]=o[h]??"";persist();rerender();setBar(nameOf(r),true)};
+  $("#delC").onclick=()=>{if(!confirm(`「${nameOf(r)||"新しい顧客"}」を顧客マスタから消しますか？\n（本体アプリに読み込むと、この顧客は一覧から消えます。点検記録は残ります）`))return;M.rows=M.rows.filter(x=>x!==r);persist();toast("消しました");goHome()};
+}
+function rerender(){const y=window.scrollY;renderEdit();window.scrollTo(0,y)}
+function markOnly(el){/* 画面を作り直さずに「変更」の印だけ付け直す（フォーカスが外れないように） */
+  const c=el.dataset.c;const o=M.orig[curId];if(!o)return;const fld=el.closest(".fld");if(!fld)return;
+  const changed=String(el.value)!==String(o[c]??"");const lab=fld.querySelector(".lab");
+  let mk=lab.querySelector(".chg");let was=fld.querySelector(".was");
+  if(changed){if(!mk){mk=document.createElement("span");mk.className="chg";mk.textContent="● 変更";lab.appendChild(mk)}if(!was){was=document.createElement("div");was.className="was";fld.querySelector(".row").after(was)}was.textContent="元："+(blank(o[c])?"（空欄）":o[c])}
+  else{if(mk)mk.remove();if(was)was.remove()}
+}
+function leaveEdit(){
+  if(screen!=="edit"){goHome();return}
+  const r=rowById(curId);
+  if(r&&blank(nameOf(r))){
+    if(isChanged(r)==="new"&&confirm("事業所名が空です。この新しい顧客を取りやめますか？\n（「キャンセル」で入力に戻ります）")){M.rows=M.rows.filter(x=>x!==r);persist();goHome();return}
+    if(isChanged(r)!=="new"){alert("事業所名を入れてください");return}
+    return;
+  }
+  if(r){const nm=nameOf(r);if(M.rows.some(x=>x!==r&&nameOf(x)===nm)){alert("同じ名前の顧客がほかにあります。名前を変えてください（本体アプリでは名前で記録を結びつけます）");return}}
+  goHome();
+}
+
+/* スマホの「戻る」で閉じないように */
+try{history.replaceState({k:0},"");history.pushState({k:1},"")}catch(e){}
+window.addEventListener("popstate",()=>{try{history.pushState({k:1},"")}catch(e){}
+  const sh=[...document.body.children].filter(x=>x.style&&x.style.position==="fixed"&&x.id!=="foot"&&!x.classList.contains("toast"));
+  if(sh.length){sh[sh.length-1].remove();return}
+  if(screen==="edit"){leaveEdit();return}
+  toast("閉じるときはブラウザのタブを閉じてください");
+});
+
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(e=>console.warn(e));
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+restore();goHome();
+</script>
+</body>
+</html>
