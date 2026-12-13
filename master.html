@@ -73,7 +73,7 @@ label.chk{display:flex;gap:10px;align-items:center;margin:6px 0}label.chk input{
 <div class="foot hidden" id="foot"></div>
 <script>
 "use strict";
-const APP_VER="v1-5";
+const APP_VER="v1-6";
 /* v1-5：CSVの開く・書き出しをなくし、点検アプリと直接受け渡す
    点検アプリの「顧客マスタ編集を開く」→ kme_in で今の顧客マスタが入る
    「点検アプリへ反映して戻る」→ kme_out に入れて点検アプリへ（向こうで「反映する前の確認」）
@@ -189,7 +189,7 @@ function fileMenu(){
   sh.innerHTML=`<div style="background:#fff;width:100%;border-radius:16px 16px 0 0;padding:16px"><h3 style="margin:0 0 8px;font-size:1em">メニュー</h3>
    <p class="note">開いている顧客マスタ：${esc(M.fileName||"なし")}<br>顧客 ${M.rows.length}件／まだ反映していない変更 ${ch.n}件　（${APP_VER}）</p>
    <div class="btncol">${M.rows.length?`<button class="${ch.n?"save":"pri"}" id="mRef">点検アプリへ反映して戻る</button>`:""}<button id="mMain">${ch.n?"反映しないで点検アプリへ":"月次点検アプリへ"}</button><button id="mClose">閉じる</button></div>
-   <p class="note">OneDriveへの保存は、点検アプリの「点検データを保存（CSV 3つ）」でします（顧客マスタも入っています）。</p></div>`;
+   <p class="note">OneDriveへのバックアップは、点検アプリの「OneDriveにバックアップ（CSV 3つ）」でします（顧客マスタも入っています）。</p></div>`;
   document.body.appendChild(sh);
   sh.onclick=e=>{if(e.target===sh)sh.remove()};
   sh.querySelector("#mClose").onclick=()=>sh.remove();
