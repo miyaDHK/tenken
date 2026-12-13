@@ -31,6 +31,7 @@ main{padding:12px 12px 120px}
 .search{width:100%;font-size:1.05em;padding:12px 14px;border:2px solid var(--line);border-radius:10px;margin-bottom:10px}
 .tabs{display:flex;gap:8px;margin-bottom:10px}.tabs button{flex:1;min-height:46px;font-size:.85em}.tabs button.on{background:var(--pri);color:#fff}
 .ubanner{background:var(--warnbg);border:2px solid var(--warn);color:var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-weight:700}
+.ubanner button{width:100%;margin-top:8px}
 .ubanner .names{font-weight:400;font-size:.8em;margin-top:4px;color:#7a1b12}
 .cust{background:var(--card);border-radius:12px;border:2px solid #dcd8e5;padding:12px 14px;margin-bottom:10px;display:flex;align-items:center;gap:10px}
 .cust .l{flex:1;min-width:0}.cust .nm{font-weight:700;line-height:1.35}.cust .meta{font-size:.78em;color:var(--sub)}
@@ -73,7 +74,7 @@ label.chk{display:flex;gap:10px;align-items:center;margin:6px 0}label.chk input{
 <input type="file" id="fCsv" accept=".csv,text/csv,text/comma-separated-values" class="hidden">
 <script>
 "use strict";
-const APP_VER="v1-2";
+const APP_VER="v1-3";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const blank=v=>v==null||String(v).trim()==="";
@@ -200,10 +201,11 @@ function goHome(){
   setFoot(`<button id="fAdd">＋ 新しい顧客</button><button class="${ch.n?"save":"pri"}" id="fExp">CSVを書き出す</button>`);
   $("#fAdd").onclick=addCustomer;$("#fExp").onclick=exportCsv;
   const nm=[...ch.add.map(r=>"＋"+nameOf(r)),...ch.chg.map(r=>nameOf(r)),...ch.del.map(n=>"✕"+n)];
-  v.innerHTML=`${ch.n?`<div class="ubanner">まだ書き出していない変更 ${ch.n}件<div class="names">${esc(nm.join("／"))}</div></div>`:""}
+  v.innerHTML=`${ch.n?`<div class="ubanner">まだ書き出していない変更 ${ch.n}件<div class="names">${esc(nm.join("／"))}</div><button id="hSaved">保存済みにする（OneDriveに保存できたとき）</button></div>`:""}
    <input class="search" id="q" placeholder="顧客名・番号で検索" autocomplete="off" value="${esc(lastQ)}">
    <div class="tabs"><button id="tAct" class="${tab==="act"?"on":""}">契約中</button><button id="tAll" class="${tab==="all"?"on":""}">全部</button><button id="tChg" class="${tab==="chg"?"on":""}">変更あり</button></div>
    <div id="list"></div><p class="note">ファイル：${esc(M.fileName)}</p>`;
+  const hs=$("#hSaved");if(hs)hs.onclick=()=>{if(!confirm("OneDriveに保存できていますか？\n「OK」で変更の印を消します。\n（保存できていないのに消すと、変更がOneDriveに残りません）"))return;snapshot();persist();toast("保存済みにしました");goHome()};
   $("#tAct").onclick=()=>{tab="act";goHome()};$("#tAll").onclick=()=>{tab="all";goHome()};$("#tChg").onclick=()=>{tab="chg";goHome()};
   const q=$("#q");q.oninput=()=>{lastQ=q.value;renderList()};renderList();
 }
