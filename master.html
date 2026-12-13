@@ -68,13 +68,16 @@ label.chk{display:flex;gap:10px;align-items:center;margin:6px 0}label.chk input{
 </style>
 </head>
 <body>
-<header class="bar"><button id="backBtn" class="hidden">←</button><h1 id="title">顧客マスタ編集</h1><button id="menuBtn">ファイル</button></header>
+<header class="bar"><button id="backBtn" class="hidden">←</button><h1 id="title">顧客マスタ編集</h1><button id="menuBtn">メニュー</button></header>
 <main id="view"></main>
 <div class="foot hidden" id="foot"></div>
-<input type="file" id="fCsv" accept=".csv,text/csv,text/comma-separated-values" class="hidden">
 <script>
 "use strict";
-const APP_VER="v1-3";
+const APP_VER="v1-5";
+/* v1-5：CSVの開く・書き出しをなくし、点検アプリと直接受け渡す
+   点検アプリの「顧客マスタ編集を開く」→ kme_in で今の顧客マスタが入る
+   「点検アプリへ反映して戻る」→ kme_out に入れて点検アプリへ（向こうで「反映する前の確認」）
+   kme_dirty：まだ反映していない変更の件数（点検アプリが見て、反映忘れを止める） */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const blank=v=>v==null||String(v).trim()==="";
@@ -82,7 +85,7 @@ const pad=n=>String(n).padStart(2,"0");
 function toast(t,ms){document.querySelectorAll(".toast").forEach(x=>x.remove());const el=document.createElement("div");el.className="toast";el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),ms||2500)}
 function normKey(s){return String(s||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"").replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60))}
 
-/* ===== CSV（本体アプリと同じ書き方） ===== */
+/* ===== CSV（点検アプリと同じ書き方） ===== */
 function csvEsc(v){if(v==null)return "";let s=String(v);if(/[",\r\n]/.test(s)||/^\s|\s$/.test(s))s='"'+s.replace(/"/g,'""')+'"';return s}
 function xlSafe(v){const t=String(v??"");return /^\s*\d{1,4}\s*[\/\-]\s*\d{1,4}(\s*[\/\-]\s*\d{1,4})?\s*$/.test(t)||/^0\d+$/.test(t)||/^\d{12,}$/.test(t)?`="${t}"`:t}
 function toCsvX(rows){return rows.map(r=>r.map(x=>csvEsc(xlSafe(x))).join(",")).join("\r\n")}
@@ -107,10 +110,11 @@ async function readTextAuto(file){
 
 /* ===== データ ===== */
 // M.header：列名の並び（読み込んだCSVのまま。知らない列も残す）
-// M.rows：顧客ごとの値の配列　M.orig：読み込んだ時点（または書き出した時点）の内容
-let M={header:[],rows:[],orig:{},fileName:"",loadedAt:""};
+// M.rows：顧客ごとの値の配列　M.orig：点検アプリから開いた時点の内容
+let M={header:[],rows:[],orig:{},fileName:"",loadedAt:"",base:""};
 let saveT=null;
-function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem("kme_state",JSON.stringify(M))}catch(e){toast("このスマホに一時保存できませんでした")}},300)}
+function saveNow(){clearTimeout(saveT);try{localStorage.setItem("kme_state",JSON.stringify(M));localStorage.setItem("kme_dirty",String(M.rows.length?changes().n:0));return true}catch(e){toast("このスマホに一時保存できませんでした");return false}}
+function persist(){clearTimeout(saveT);saveT=setTimeout(saveNow,300)}
 function restore(){try{const s=localStorage.getItem("kme_state");if(s)M=JSON.parse(s)}catch(e){}}
 const ix=col=>M.header.indexOf(col);
 function ensureCol(col){if(ix(col)<0){M.header.push(col);for(const r of M.rows)r.push("")}return ix(col)}
@@ -133,37 +137,43 @@ function changes(){
 }
 const isOff=r=>{const st=String(g(r,"状態")).trim();return st!==""&&st!=="契約中"};
 
-/* ===== 読み込み・書き出し ===== */
-$("#fCsv").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-  try{
-    const rows=unXl(parseCsv(await readTextAuto(f)));
-    const h=rows[0]||[];
-    if(h.includes("点検日")||h[0]==="区分"){alert("これは顧客マスタではありません（点検記録・設定のCSVです）");return}
-    if(!h.includes("事業所名")){alert("顧客マスタのCSVではないようです（「事業所名」の列がありません）");return}
-    if(changes().n&&!confirm("まだ書き出していない変更があります。捨てて、このCSVを開きますか？"))return;
-    M={header:h.slice(),rows:rows.slice(1).map(r=>{while(r.length<h.length)r.push("");return r}).filter(r=>!blank(r[h.indexOf("事業所名")])),orig:{},fileName:f.name,loadedAt:new Date().toISOString()};
-    ensureCol("顧客番号");
-    for(const r of M.rows)if(blank(idOf(r)))s(r,"顧客番号",nextId());
-    const dup=dupNames();
-    snapshot();persist();goHome();
-    toast(`読み込みました（顧客 ${M.rows.length}件）`);
-    if(dup.length)alert("同じ名前の顧客があります。本体アプリでは名前で記録を結びつけるので、名前を変えてください：\n"+dup.join("\n"));
-  }catch(err){alert("読み込めませんでした："+err.message)}
-};
+/* ===== 点検アプリとの受け渡し ===== */
+function loadCsvText(text,label,base){
+  const rows=unXl(parseCsv(String(text).replace(/^\ufeff/,"")));
+  const h=rows[0]||[];
+  if(!h.includes("事業所名")){alert("顧客マスタを受け取れませんでした（「事業所名」の列がありません）");return}
+  M={header:h.slice(),rows:rows.slice(1).map(r=>{while(r.length<h.length)r.push("");return r}).filter(r=>!blank(r[h.indexOf("事業所名")])),orig:{},fileName:label,loadedAt:new Date().toISOString(),base:base||""};
+  ensureCol("顧客番号");
+  for(const r of M.rows)if(blank(idOf(r)))s(r,"顧客番号",nextId());
+  const dup=dupNames();
+  snapshot();saveNow();goHome();
+  toast(`点検アプリの顧客マスタを開きました（顧客 ${M.rows.length}件）`);
+  if(dup.length)alert("同じ名前の顧客があります。点検アプリでは名前で記録を結びつけるので、名前を変えてください：\n"+dup.join("\n"));
+}
+function takeIn(){
+  let inp=null;try{inp=JSON.parse(localStorage.getItem("kme_in")||"null")}catch(e){}
+  if(!inp||!inp.csv)return false;
+  try{localStorage.removeItem("kme_in")}catch(e){}
+  const d=new Date(inp.at||Date.now());
+  loadCsvText(inp.csv,`点検アプリの顧客マスタ（${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}）`,inp.base);
+  return true;
+}
 function dupNames(){const c={};for(const r of M.rows){const k=nameOf(r);c[k]=(c[k]||0)+1}return Object.keys(c).filter(k=>c[k]>1)}
-function stamp(){const d=new Date();return String(d.getFullYear()).slice(2)+pad(d.getMonth()+1)+pad(d.getDate())+"_"+pad(d.getHours())+pad(d.getMinutes())}
-async function exportCsv(){
+function reflectBack(){
+  if(screen==="edit"){const r=rowById(curId);if(r&&blank(nameOf(r))){alert("事業所名が空の顧客があります。名前を入れてください");return}}
   const bad=M.rows.filter(r=>blank(nameOf(r)));if(bad.length){alert("事業所名が空の顧客があります。名前を入れてください");return}
-  const dup=dupNames();if(dup.length){alert("同じ名前の顧客があります。名前を変えてから書き出してください：\n"+dup.join("\n"));return}
-  const text="﻿"+toCsvX([M.header,...M.rows.map(r=>padRow(r.slice()).slice(0,M.header.length))]);
-  const name="顧客マスタ_"+stamp()+".csv";
-  const file=new File([text],name,{type:"text/csv"});
-  let shared=false;
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],title:name});shared=true}catch(e){if(e.name==="AbortError")shared=true}
-  }
-  if(!shared){const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);alert(`「ダウンロード」フォルダに ${name} を保存しました。\nOneDriveアプリからアップロードしてください。`)}
-  if(confirm("OneDriveに保存できましたか？\n「OK」で変更の印を消します。\n（やめた・失敗したときは「キャンセル」）")){snapshot();persist();goHome()}
+  const dup=dupNames();if(dup.length){alert("同じ名前の顧客があります。名前を変えてから反映してください：\n"+dup.join("\n"));return}
+  const ch=changes();
+  if(!ch.n){if(!confirm("変更はありません。点検アプリへ戻りますか？"))return;goMain();return}
+  const csv=toCsvX([M.header,...M.rows.map(r=>padRow(r.slice()).slice(0,M.header.length))]);
+  if(!saveNow())return;
+  try{localStorage.setItem("kme_out",JSON.stringify({csv,base:M.base||"",at:new Date().toISOString()}))}catch(e){alert("点検アプリへ渡せませんでした："+e.message);return}
+  location.href="index.html";
+}
+function goMain(){
+  const n=M.rows.length?changes().n:0;
+  if(n&&!confirm(`まだ点検アプリに反映していない変更が ${n}件あります。\n反映しないで点検アプリへ戻りますか？\n（直した内容はこのスマホに残ります。点検アプリを開くと「反映していない変更があります」と出ます）`))return;
+  saveNow();location.href="index.html";
 }
 
 /* ===== 画面 ===== */
@@ -174,17 +184,17 @@ $("#backBtn").onclick=()=>leaveEdit();
 $("#menuBtn").onclick=()=>fileMenu();
 
 function fileMenu(){
-  const ch=changes();
+  const ch=M.rows.length?changes():{n:0};
   const sh=document.createElement("div");sh.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end";
-  sh.innerHTML=`<div style="background:#fff;width:100%;border-radius:16px 16px 0 0;padding:16px"><h3 style="margin:0 0 8px;font-size:1em">ファイル</h3>
-   <p class="note">開いているファイル：${esc(M.fileName||"なし")}<br>顧客 ${M.rows.length}件／変更 ${ch.n}件　（${APP_VER}）</p>
-   <div class="btncol"><button class="pri" id="mOpen">顧客マスタCSVを開く</button>${M.rows.length?`<button class="${ch.n?"save":""}" id="mExp">CSVを書き出す（OneDriveへ）</button>`:""}<button id="mMain">月次点検アプリへ</button><button id="mClose">閉じる</button></div></div>`;
+  sh.innerHTML=`<div style="background:#fff;width:100%;border-radius:16px 16px 0 0;padding:16px"><h3 style="margin:0 0 8px;font-size:1em">メニュー</h3>
+   <p class="note">開いている顧客マスタ：${esc(M.fileName||"なし")}<br>顧客 ${M.rows.length}件／まだ反映していない変更 ${ch.n}件　（${APP_VER}）</p>
+   <div class="btncol">${M.rows.length?`<button class="${ch.n?"save":"pri"}" id="mRef">点検アプリへ反映して戻る</button>`:""}<button id="mMain">${ch.n?"反映しないで点検アプリへ":"月次点検アプリへ"}</button><button id="mClose">閉じる</button></div>
+   <p class="note">OneDriveへの保存は、点検アプリの「点検データを保存（CSV 3つ）」でします（顧客マスタも入っています）。</p></div>`;
   document.body.appendChild(sh);
   sh.onclick=e=>{if(e.target===sh)sh.remove()};
   sh.querySelector("#mClose").onclick=()=>sh.remove();
-  sh.querySelector("#mMain").onclick=()=>{location.href="index.html"};
-  sh.querySelector("#mOpen").onclick=()=>{sh.remove();$("#fCsv").click()};
-  const ex=sh.querySelector("#mExp");if(ex)ex.onclick=()=>{sh.remove();exportCsv()};
+  sh.querySelector("#mMain").onclick=()=>{sh.remove();goMain()};
+  const rf=sh.querySelector("#mRef");if(rf)rf.onclick=()=>{sh.remove();reflectBack()};
 }
 
 function goHome(){
@@ -192,20 +202,18 @@ function goHome(){
   const v=$("#view");
   if(!M.rows.length){
     setFoot("");
-    v.innerHTML=`<div class="card"><h2>はじめに</h2><p>月次点検アプリで保存した <b>顧客マスタ_〇〇.csv</b>（いちばん新しいもの）を開いてください。</p>
-     <div class="btncol"><button class="pri" id="hOpen">顧客マスタCSVを開く</button></div>
-     <p class="note">直したら「CSVを書き出す」でOneDriveへ。月次点検アプリの「設定 → CSVを読み込む」でそのCSVを読み込むと反映されます。</p></div>`;
-    $("#hOpen").onclick=()=>$("#fCsv").click();return;
+    v.innerHTML=`<div class="card"><h2>はじめに</h2><p>顧客マスタ編集は、月次点検アプリの <b>「設定 → 顧客マスタ編集を開く」</b> から開いてください。点検アプリの今の顧客マスタがそのまま入ります。</p>
+     <div class="btncol"><button class="pri" id="hMain">月次点検アプリへ</button></div></div>`;
+    $("#hMain").onclick=()=>{location.href="index.html"};return;
   }
   const ch=changes();
-  setFoot(`<button id="fAdd">＋ 新しい顧客</button><button class="${ch.n?"save":"pri"}" id="fExp">CSVを書き出す</button>`);
-  $("#fAdd").onclick=addCustomer;$("#fExp").onclick=exportCsv;
+  setFoot(`<button id="fAdd">＋ 新しい顧客</button><button class="${ch.n?"save":"pri"}" id="fRef">点検アプリへ反映して戻る</button>`);
+  $("#fAdd").onclick=addCustomer;$("#fRef").onclick=reflectBack;
   const nm=[...ch.add.map(r=>"＋"+nameOf(r)),...ch.chg.map(r=>nameOf(r)),...ch.del.map(n=>"✕"+n)];
-  v.innerHTML=`${ch.n?`<div class="ubanner">まだ書き出していない変更 ${ch.n}件<div class="names">${esc(nm.join("／"))}</div><button id="hSaved">保存済みにする（OneDriveに保存できたとき）</button></div>`:""}
+  v.innerHTML=`${ch.n?`<div class="ubanner">まだ点検アプリに反映していない変更 ${ch.n}件<div class="names">${esc(nm.join("／"))}</div><div class="names" style="margin-top:6px">直し終わったら、下の「点検アプリへ反映して戻る」を押してください。</div></div>`:""}
    <input class="search" id="q" placeholder="顧客名・番号で検索" autocomplete="off" value="${esc(lastQ)}">
    <div class="tabs"><button id="tAct" class="${tab==="act"?"on":""}">契約中</button><button id="tAll" class="${tab==="all"?"on":""}">全部</button><button id="tChg" class="${tab==="chg"?"on":""}">変更あり</button></div>
    <div id="list"></div><p class="note">ファイル：${esc(M.fileName)}</p>`;
-  const hs=$("#hSaved");if(hs)hs.onclick=()=>{if(!confirm("OneDriveに保存できていますか？\n「OK」で変更の印を消します。\n（保存できていないのに消すと、変更がOneDriveに残りません）"))return;snapshot();persist();toast("保存済みにしました");goHome()};
   $("#tAct").onclick=()=>{tab="act";goHome()};$("#tAll").onclick=()=>{tab="all";goHome()};$("#tChg").onclick=()=>{tab="chg";goHome()};
   const q=$("#q");q.oninput=()=>{lastQ=q.value;renderList()};renderList();
 }
@@ -231,7 +239,7 @@ const PRES=v=>blank(v)?"":(/[×✕xX]/.test(String(v))?"×":"○");
 const SECS=[
  {t:"基本",f:[
   {c:"事業所名",type:"text"},
-  {c:"状態",type:"opts",opts:[["","契約中"],["解約","解約"],["別管理","別管理"]],norm:v=>String(v).trim()==="契約中"?"":String(v).trim(),note:"解約・別管理は本体アプリの「今月の点検先」に出ません"},
+  {c:"状態",type:"opts",opts:[["","契約中"],["解約","解約"],["別管理","別管理"]],norm:v=>String(v).trim()==="契約中"?"":String(v).trim(),note:"解約・別管理は点検アプリの「今月の点検先」に出ません"},
   {c:"頻度",type:"opts",opts:[["毎","毎月"],["奇","奇数月"],["偶","偶数月"],["隔","隔月"],["3","3か月"],["","なし"]],norm:v=>String(v).normalize("NFKC").trim()},
   {c:"検針日",type:"num",unit:"日",ph:"例 15（なければ空欄）"},
   {c:"契約電力",type:"num",unit:"kW",dash:1},
@@ -289,7 +297,7 @@ function fieldHTML(def,col,val,orig){
     const opts=def.type==="yn"?[["○","有"],["×","無"]]:def.opts;
     const cur=def.type==="yn"?PRES(val):(def.norm?def.norm(val):String(val));
     inner=`<div class="opts">${opts.map(([k,l])=>`<button type="button" data-set="${esc(col)}" data-k="${esc(k)}" class="${cur===k?"on":""}">${esc(l)}</button>`).join("")}</div>`;
-    if(def.type==="yn"&&blank(val))inner+=`<div class="info">未設定です（本体アプリでは「有」扱い）</div>`;
+    if(def.type==="yn"&&blank(val))inner+=`<div class="info">未設定です（点検アプリでは「有」扱い）</div>`;
     if(def.type==="opts"&&!opts.some(([k])=>k===cur))inner+=`<div class="info">今の値：${esc(val)}（ボタンを押すと置き換わります）</div>`;
   }else if(def.type==="chk"){
     inner=`<label class="chk"><input type="checkbox" data-chk="${esc(col)}" ${blank(val)?"":"checked"}>する</label>`;
@@ -325,7 +333,7 @@ function renderEdit(){
     }else for(const d of sec.f)h+=fieldHTML(d,d.c,g(r,d.c),o?(o[d.c]??""):undefined);
     h+=`</div></div>`;
   }
-  h+=`<div class="card"><div class="btncol">${st==="chg"?`<button id="undo">この顧客の変更を取り消す（読み込んだ時に戻す）</button>`:""}<button class="danger" id="delC">この顧客を消す</button></div>
+  h+=`<div class="card"><div class="btncol">${st==="chg"?`<button id="undo">この顧客の変更を取り消す（開いた時に戻す）</button>`:""}<button class="danger" id="delC">この顧客を消す</button></div>
    <p class="note">お客様が解約したときは、消さずに「状態」を「解約」にするのがおすすめです（過去の記録とつながったままになります）。</p></div>`;
   $("#view").innerHTML=h;
   bindEdit(r);
@@ -345,7 +353,7 @@ function bindEdit(r){
     setTimeout(()=>{const i=document.querySelector(`[data-c="TR${n}名称"]`);if(i){i.scrollIntoView({block:"center"});i.focus();i.select()}},60)};
   v.querySelectorAll("[data-deltr]").forEach(b=>b.onclick=()=>{const n=+b.dataset.deltr;if(!confirm(`TR${n}（${g(r,`TR${n}名称`)}）を消しますか？`))return;for(const k of TRF)if(ix(`TR${n}${k}`)>=0)s(r,`TR${n}${k}`,"");rerender()});
   const un=$("#undo");if(un)un.onclick=()=>{if(!confirm("この顧客の変更を取り消しますか？"))return;const o=M.orig[curId];for(const h of M.header)r[ix(h)]=o[h]??"";persist();rerender();setBar(nameOf(r),true)};
-  $("#delC").onclick=()=>{if(!confirm(`「${nameOf(r)||"新しい顧客"}」を顧客マスタから消しますか？\n（本体アプリに読み込むと、この顧客は一覧から消えます。点検記録は残ります）`))return;M.rows=M.rows.filter(x=>x!==r);persist();toast("消しました");goHome()};
+  $("#delC").onclick=()=>{if(!confirm(`「${nameOf(r)||"新しい顧客"}」を顧客マスタから消しますか？\n（点検アプリに反映すると、この顧客は一覧から消えます。点検記録は残ります）`))return;M.rows=M.rows.filter(x=>x!==r);persist();toast("消しました");goHome()};
 }
 function rerender(){const y=window.scrollY;renderEdit();window.scrollTo(0,y)}
 function markOnly(el){/* 画面を作り直さずに「変更」の印だけ付け直す（フォーカスが外れないように） */
@@ -363,7 +371,7 @@ function leaveEdit(){
     if(isChanged(r)!=="new"){alert("事業所名を入れてください");return}
     return;
   }
-  if(r){const nm=nameOf(r);if(M.rows.some(x=>x!==r&&nameOf(x)===nm)){alert("同じ名前の顧客がほかにあります。名前を変えてください（本体アプリでは名前で記録を結びつけます）");return}}
+  if(r){const nm=nameOf(r);if(M.rows.some(x=>x!==r&&nameOf(x)===nm)){alert("同じ名前の顧客がほかにあります。名前を変えてください（点検アプリでは名前で記録を結びつけます）");return}}
   goHome();
 }
 
@@ -378,7 +386,7 @@ window.addEventListener("popstate",()=>{try{history.pushState({k:1},"")}catch(e)
 
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(e=>console.warn(e));
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-restore();goHome();
+restore();if(!takeIn())goHome();
 </script>
 </body>
 </html>
