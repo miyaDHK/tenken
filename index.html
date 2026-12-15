@@ -223,7 +223,7 @@ details.hist{margin:6px 0 10px;background:#fff;border:1px solid var(--line);bord
 /* ================== 小さな道具 ================== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const APP_VER="v2-21b";
+const APP_VER="v2-21c";
 const DASH="―";
 const isDashStr=v=>typeof v==="string"&&/^[\s]*[-－ー―‐ｰ−]+[\s]*$/.test(v);
 function normDash(v){return isDashStr(v)?DASH:v}
@@ -665,6 +665,30 @@ function fieldDefById(id){
 }
 function ctConvert(t,raw){const n=num(raw),r=num(t&&t.ctRatio);if(n==null||r==null||!t.ctMode)return null;return t.ctMode==="mA"?n*r/5000:n*r/5}
 function ratedCurrent(t){const k=num(t.kva),V=num(t.volt)||210;if(k==null)return null;return Math.floor(t.phase==3?k*1000/V/1.73:k*1000/V)}
+/* v2-21c：エンターで次の欄へ移るときのスクロール
+   次の欄が見えているあいだは動かさない。上の帯の裏・キーボードの裏に隠れているときだけ、上の帯のすぐ下まで送る */
+function revealField(el){
+  if(!el)return;
+  const fld=el.closest?el.closest(".fld")||el:el;
+  // 欄の名前・「前回：」に加えて、すぐ上のTRの青枠・受電の見出しも見えるように
+  let top=fld;const wrap=fld.closest(".tri,.pair,.tsplit")||fld;const pv=wrap.previousElementSibling;
+  if(pv&&pv.matches(".trbox,.trihead,.trtool"))top=pv;
+  const go=()=>{
+    const vv=window.visualViewport;
+    const barH=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--barH"))||60;
+    const ft=$("#ftool");const ftH=ft&&!ft.classList.contains("hid")?ft.offsetHeight:0;
+    const gap=8;
+    const visTop=barH+ftH+gap;
+    const visBot=(vv?vv.offsetTop+vv.height:window.innerHeight)-gap;
+    const tTop=top.getBoundingClientRect().top;
+    const inp=fld.querySelector("input,textarea,.opts")||fld;const iBot=inp.getBoundingClientRect().bottom;
+    if(tTop>=visTop&&iBot<=visBot)return;            // 見えている → 動かさない
+    let d=tTop-(barH+gap);                            // 上の帯のすぐ下へ
+    if(d<0&&ft)d-=ft.offsetHeight;                    // 上へ戻るときは並べ替えの帯が出るので、その分も空ける
+    window.scrollBy({top:d,behavior:"smooth"});
+  };
+  go();setTimeout(go,350);                            // キーボードが出てきて見える範囲が変わったときの見直し
+}
 function focusNext(fromEl){
   const all=[...document.querySelectorAll("#view .fld")];
   const i=all.indexOf(fromEl.closest(".fld"));
@@ -672,8 +696,8 @@ function focusNext(fromEl){
     if(all[j].classList.contains("flagfld"))continue;
     const det=all[j].closest("details");if(det&&!det.open)continue;
     const inp=all[j].querySelector("input,textarea");
-    if(inp){inp.focus();inp.scrollIntoView({block:"center",behavior:"smooth"});return}
-    const b=all[j].querySelector(".opts button");if(b){all[j].scrollIntoView({block:"center",behavior:"smooth"});b.focus();return}
+    if(inp){inp.focus({preventScroll:true});revealField(inp);return}
+    const b=all[j].querySelector(".opts button");if(b){b.focus({preventScroll:true});revealField(all[j]);return}
   }
   document.activeElement&&document.activeElement.blur();
 }
@@ -685,7 +709,7 @@ function meterNext(inp){
   const all=[...document.querySelectorAll("#view .fld")].filter(f=>NOSTOP.has(f.dataset.fid||"")&&f.querySelector("input[data-id]"));
   const me=inp.closest(".fld");const i=all.indexOf(me);
   if(i>=0)for(let j=1;j<all.length;j++){const f=all[(i+j)%all.length];const x=f.querySelector("input[data-id]");
-    if(blank(x.value)){x.focus();x.scrollIntoView({block:"center",behavior:"smooth"});return}}
+    if(blank(x.value)){x.focus({preventScroll:true});revealField(x);return}}
   const last=all[all.length-1];focusNext(last?last.querySelector("input"):inp);
 }
 function bindInput(){
@@ -740,7 +764,7 @@ function bindInput(){
     const save=()=>{const no=inp.dataset.tw;const all=[...v.querySelectorAll(`[data-tw="${no}"]`)].map(x=>x.value.trim());while(all.length&&all[all.length-1]==="")all.pop();
       cur.rec.trs[no]=cur.rec.trs[no]||{};cur.rec.trs[no].temp=all.length?all.map(x=>x===""?"―":normDash(x)).join("/"):"";persist()};
     inp.addEventListener("input",save);inp.addEventListener("change",save);
-    inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const list=[...v.querySelectorAll("input[data-id],input[data-tw],textarea[data-id]")];const i=list.indexOf(inp);const nx=list[i+1];if(nx){nx.focus();nx.scrollIntoView({block:"center"})}}});
+    inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const list=[...v.querySelectorAll("input[data-id],input[data-tw],textarea[data-id]")];const i=list.indexOf(inp);const nx=list[i+1];if(nx){nx.focus({preventScroll:true});revealField(nx)}}});
   });
   v.querySelectorAll("[data-ior]").forEach(b=>b.onclick=()=>{iorOpen[cur.rec.cust+":"+b.dataset.ior]=true;const y=window.scrollY;renderInput();window.scrollTo(0,y)});
   const wb=$("#wxBtn");if(wb)wb.onclick=()=>getWeather();
@@ -1838,7 +1862,7 @@ function gotoEmpty(){
   const flds=[...document.querySelectorAll("#view .fld")].filter(f=>{if(f.classList.contains("flagfld"))return false;const i=f.querySelector("input[data-id]");return i&&blank(i.value)});
   if(!flds.length){toast("未入力の項目はありません");return}
   const next=flds.find(f=>f.getBoundingClientRect().top>top+5)||flds[0];
-  next.scrollIntoView({block:"center",behavior:"smooth"});const i=next.querySelector("input");setTimeout(()=>i&&i.focus({preventScroll:true}),350);
+  const i=next.querySelector("input");if(i)i.focus({preventScroll:true});revealField(next);
 }
 let lastSY=0;
 window.addEventListener("scroll",()=>{const t=$("#ftool");const y=window.scrollY;if(t){if(y>lastSY+4&&y>120)t.classList.add("hid");else if(y<lastSY-4)t.classList.remove("hid")}lastSY=y},{passive:true});
@@ -1856,8 +1880,8 @@ function renderInput(){
     const body=unitHTML(u);if(!body)continue;
     if(u.g!==prevG){
       if(open)h+=`</div></div>`;
-      // v2-21b：変圧器の電圧・電流は白い見出しなし（青枠の□で分かる）
-      h+=`<div class="grp2">${["trv","tri"].includes(u.g)?"":`<div class="gh">${esc(groupTitle(u.g))}</div>`}<div class="body">`;open=true;
+      // v2-21b：変圧器の電圧・電流は白い見出しなし（青枠の□で分かる）／v2-21c：温度・GR電流・漏洩電流・高圧シース・高圧ケーブルもなし
+      h+=`<div class="grp2">${["trv","tri","temp","leak","cable"].includes(u.g)?"":`<div class="gh">${esc(groupTitle(u.g))}</div>`}<div class="body">`;open=true;
     }
     prevG=u.g;
     h+=body;
