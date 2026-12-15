@@ -68,6 +68,18 @@ details.grp:not([open])>summary::after{content:"▶"}
 .trhead .trno{font-size:.85em;opacity:.85;font-weight:700}
 .trhead .trbig{flex:1;min-width:0;font-weight:700;font-size:1.2em;line-height:1.35}
 .trhead .trbig .nw{display:inline-block;max-width:100%}
+/* v2-21b：TRの青枠（左の□＝何を入れる欄か／TRの名前／2段目に小さくTR番号・電圧・容量・定格電流） */
+.trbox{background:var(--pri);color:#fff;border-radius:10px;padding:6px 6px 6px 10px;margin:12px 0 6px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.trbox .l{flex:1;min-width:0}
+.trbox .r1{display:flex;align-items:center;gap:8px;font-weight:700}
+.trbox .chip{font-size:.95em;background:#fff;color:var(--pri);border-radius:7px;padding:0 6px;white-space:nowrap}
+.trbox .nm{font-size:1.05em;word-break:break-all;line-height:1.3}
+.trbox .r2{font-size:.65em;opacity:.85;margin-top:3px}
+.trbox .btns{display:flex;gap:6px;align-self:stretch}
+.trbox .btns button{font-weight:700;font-size:.62em;line-height:1.2;border:2px solid #fff;background:transparent;color:#fff;border-radius:8px;min-width:46px;padding:2px 4px;min-height:54px;margin:0}
+.trbox .btns button.tmode{font-size:.8em}
+.trbox .btns button.tmode.on{background:#fff;color:var(--pri)}
+.trbox+.fld{border-top:none;padding-top:4px}
 .trhead button{border-color:#fff;color:#fff;background:transparent;min-height:40px}
 .trtool{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 4px}
 .b-off{color:#555;border-color:#999;background:#eee}
@@ -211,7 +223,7 @@ details.hist{margin:6px 0 10px;background:#fff;border:1px solid var(--line);bord
 /* ================== 小さな道具 ================== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const APP_VER="v2-21";
+const APP_VER="v2-21b";
 const DASH="―";
 const isDashStr=v=>typeof v==="string"&&/^[\s]*[-－ー―‐ｰ−]+[\s]*$/.test(v);
 function normDash(v){return isDashStr(v)?DASH:v}
@@ -667,6 +679,15 @@ function focusNext(fromEl){
 }
 /* v2-21：検針の欄（メーターを見ながら入れる欄）は警告があっても止めない */
 const NOSTOP=new Set(["F","G","H","I","J","K","L","M","N"].map(k=>"v:"+k));
+const METER_PAIR={"v:F":"v:K","v:K":"v:F","v:G":"v:L","v:L":"v:G","v:H":"v:M","v:M":"v:H"};
+/* v2-21b：検針値・現在値の欄は、エンターで空いている欄へ（下まで行ったら上の空いている欄へ戻る。全部埋まったら次へ） */
+function meterNext(inp){
+  const all=[...document.querySelectorAll("#view .fld")].filter(f=>NOSTOP.has(f.dataset.fid||"")&&f.querySelector("input[data-id]"));
+  const me=inp.closest(".fld");const i=all.indexOf(me);
+  if(i>=0)for(let j=1;j<all.length;j++){const f=all[(i+j)%all.length];const x=f.querySelector("input[data-id]");
+    if(blank(x.value)){x.focus();x.scrollIntoView({block:"center",behavior:"smooth"});return}}
+  const last=all[all.length-1];focusNext(last?last.querySelector("input"):inp);
+}
 function bindInput(){
   const v=$("#view");
   v.querySelectorAll("input[data-id],textarea[data-id]").forEach(inp=>{
@@ -676,6 +697,7 @@ function bindInput(){
       if(id==="v:RES"){if(blank(val))val="書かない";inp.closest(".fld").querySelectorAll("[data-res]").forEach(x=>x.classList.toggle("on",x.dataset.res===val))}
       if(f&&f.pct){const n=num(val);val=n==null?normDash(val):n/100}
       setById(id,val);delete inp.closest(".fld").dataset.ack;runChecks(inp.closest(".fld"));renderRef();
+      {const pf=METER_PAIR[id];if(pf){const o=v.querySelector(`.fld[data-fid="${pf}"]`);if(o)runChecks(o)}}
     });
     inp.addEventListener("change",()=>{
       if(f&&f.type==="time"){const t=normTime(inp.value);if(t){inp.value=t;setById(id,t)}}
@@ -687,7 +709,7 @@ function bindInput(){
     inp.addEventListener("keydown",e=>{if(e.key==="Enter"&&inp.tagName==="INPUT"){e.preventDefault();inp.dispatchEvent(new Event("change"));
       const fld=inp.closest(".fld");
       if(fld.querySelector(".msg.warn")&&fld.dataset.ack!=="1"&&!NOSTOP.has(id)){fld.dataset.ack="1";const h=document.createElement("div");h.className="msg info";h.textContent="このまま進むときは、もう一度「次へ」";fld.querySelector(".msgs").appendChild(h);inp.select&&inp.select();return}
-      delete fld.dataset.ack;focusNext(inp)}});
+      delete fld.dataset.ack;if(NOSTOP.has(id))meterNext(inp);else focusNext(inp)}});
   });
   v.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{
     const fld=b.closest(".fld");const id=fld.dataset.fid;setById(id,b.dataset.set);
@@ -828,6 +850,7 @@ function checkOne(f,val,prev,id){
       if(n<p){ if(p>=90000)out.push(["info","計器が一周したものとして計算します"]); else out.push(["warn",`前回（${p}）より小さくなっています`]); }
       else if(p>=1&&intDigits(n)-intDigits(p)>=2)out.push(["warn","ありえない値です（前回より2桁以上多い）"]);  // v2-21：桁数の警告はやめて、打ちまちがいだけ
     }
+    {const nk={F:"K",G:"L",H:"M"}[f.k];if(nk&&cur&&cur.rec){const kv=num(cur.rec.v[nk]);if(kv!=null&&n>kv&&n-kv<90000)out.push(["warn",`現在値（${kv}）より大きくなっています`])}}  // v2-21b
     if(f.pair){const pv=num(cur.rec.v[f.pair]);if(pv!=null&&n<pv&&pv-n<90000)out.push(["warn",`検針値（${pv}）より小さくなっています`])}
     if(f.chk==="hum"&&(n<0||n>100))out.push(["warn","湿度は 0〜100% の範囲で入力してください"]);
     if(f.chk==="pf"&&(n<0||n>100))out.push(["warn","力率は 0〜100 の範囲です"]);
@@ -1744,6 +1767,10 @@ function trHeadHTML(t){
   const b=[t.volt?t.volt+"V":"",rated?"定格"+fmt(rated,0)+"A":""].filter(Boolean).join("・");
   return `<div class="trhead"><span class="trno">TR${t.no}</span><span class="trbig"><span class="nw">${esc(a)}</span>${b?`　<span class="nw">${esc(b)}</span>`:""}</span></div>`;
 }
+function trBoxHTML(t,chip,btns,name,row2){
+  if(row2==null){const rated=ratedCurrent(t);row2=[`TR${t.no}`,t.volt?t.volt+"V":"",blank(t.kva)?"":t.kva+"kVA",rated?fmt(rated,0)+"A":""].filter(Boolean).join("　")}
+  return `<div class="trbox"><div class="l"><div class="r1">${chip?`<span class="chip">${esc(chip)}</span>`:""}<span class="nm">${esc(name??t.name)}</span></div><div class="r2">${esc(row2)}</div></div>${btns?`<div class="btns">${btns}</div>`:""}</div>`;
+}
 function trInfo(t){const rated=ratedCurrent(t);return `${t.phase==1?"単相":t.phase==3?"三相":""} ${t.kva??""}kVA ${t.volt?t.volt+"V":""}${rated?` 定格${fmt(rated,0)}A`:""}`}
 function unitHTML(u){
   const {rec}=cur;
@@ -1766,7 +1793,7 @@ function unitHTML(u){
   if(u.kind==="x"){const it=u.it;return fieldHTML({k:it.name,label:it.name,type:it.type==="文字"?"text":it.type==="選択"?"select":"num",unit:it.unit,opts:String(it.opts||"").split(/[\/／,、]/).filter(Boolean)},rec.extra[it.name],cur.prev&&cur.prev.extra?cur.prev.extra[it.name]:null,"x:"+it.name)}
   if(u.kind==="tg"){
     const t0=u.ts[0],nos=u.ts.map(t=>t.no).join(".");const pr=cur.prev&&cur.prev.trs?cur.prev.trs[t0.no]||{}:{};const tv=rec.trs[t0.no]||{};
-    return `<div class="trihead">${u.ts.map(t=>"TR"+t.no).join("・")} 電圧<span class="u"> V</span>${tmodeBtn(["vrs","vst","vtr"].map(k=>`trg:${nos}:${k}`))}</div><div class="tri">`+TRF.filter(f=>f.k.startsWith("v")).map(f=>fieldHTML({...f,type:"num"},tv[f.k],pr[f.k],`trg:${nos}:${f.k}`,{label:f.label.replace("電圧 ",""),unit:"",textMode:textMode[`trg:${nos}:${f.k}`]})).join("")+`</div>`;
+    return trBoxHTML(t0,"電圧V",tmodeBtn(["vrs","vst","vtr"].map(k=>`trg:${nos}:${k}`)),u.ts.map(t=>"TR"+t.no).join("・")+" 共通",[t0.phase==1?"単相":t0.phase==3?"三相":"",t0.volt?t0.volt+"V系":""].filter(Boolean).join("　"))+`<div class="tri">`+TRF.filter(f=>f.k.startsWith("v")).map(f=>fieldHTML({...f,type:"num"},tv[f.k],pr[f.k],`trg:${nos}:${f.k}`,{label:f.label.replace("電圧 ",""),unit:"",textMode:textMode[`trg:${nos}:${f.k}`]})).join("")+`</div>`;
   }
   if(u.kind==="t"){
     const t=u.t;const pr=cur.prev&&cur.prev.trs?cur.prev.trs[t.no]||{}:{};const tv=rec.trs[t.no]||{};
@@ -1774,20 +1801,22 @@ function unitHTML(u){
     if(u.keys[0]==="temp"&&trWireN(t)>1){
       const n=trWireN(t);const parts=String(tv.temp??"").split("/");const pp=String(pr.temp??"").split("/");
       const lab=n===2?["左","右"]:["1台目","2台目","3台目"];
-      return `<div class="fld" data-fid="tr:${t.no}:temp"><div class="lab">TR${t.no} 温度<span class="u">℃</span> <span class="note">（${n===2?"Ｖ結線 2台":"単相 3台"}）</span></div><div class="prev">前回：<b>${blank(pr.temp)?"―":esc(pr.temp)}</b></div>
+      return trBoxHTML(t,"温度℃")+`<div class="fld" data-fid="tr:${t.no}:temp"><div class="lab"><span class="note">${n===2?"Ｖ結線 2台":"単相 3台"}</span></div><div class="prev">前回：<b>${blank(pr.temp)?"―":esc(pr.temp)}</b></div>
         <div class="tsplit" style="grid-template-columns:repeat(${n},1fr)">${lab.map((l,i)=>`<label><span class="note">${l}</span><input data-tw="${t.no}" data-ti="${i}" inputmode="decimal" enterkeyhint="next" value="${esc((parts[i]??"").trim())}" placeholder="${esc((pp[i]??"").trim())}"></label>`).join("")}</div><div class="msgs"></div></div>`;
     }
     if(u.keys[0]==="leak"){
       const fo=TRF.find(x=>x.k==="leak"),fr=TRF.find(x=>x.k==="leakR");
       const showR=iorOpen[rec.cust+":"+t.no]||!blank(tv.leakR)||iorUsed(rec.cust,t.no);
-      const a=fieldHTML({...fo,type:"num"},tv.leak,pr.leak,`tr:${t.no}:leak`,{label:`TR${t.no} Io`,textMode:textMode[`tr:${t.no}:leak`]});
-      const b=showR?fieldHTML({...fr,type:"num"},tv.leakR,pr.leakR,`tr:${t.no}:leakR`,{label:`TR${t.no} Ior`,textMode:textMode[`tr:${t.no}:leakR`]}):`<div class="iorbtn"><button class="sm" data-ior="${t.no}">Iorも入れる</button></div>`;
-      return `<div class="pair">${a}${b}</div>`;
+      const a=fieldHTML({...fo,type:"num"},tv.leak,pr.leak,`tr:${t.no}:leak`,{label:"Io",textMode:textMode[`tr:${t.no}:leak`]});
+      const b=showR?fieldHTML({...fr,type:"num"},tv.leakR,pr.leakR,`tr:${t.no}:leakR`,{label:"Ior",textMode:textMode[`tr:${t.no}:leakR`]}):`<div class="iorbtn"><button class="sm" data-ior="${t.no}">Iorも入れる</button></div>`;
+      return trBoxHTML(t,"漏洩mA")+`<div class="pair">${a}${b}</div>`;
     }
-    if(u.keys[0]==="ir")s+=`<div class="trtool"><button class="sm" data-ct="${t.no}">TR${t.no} のCT設定${t.ctMode?"："+esc(t.ctMode)+" "+esc(t.ctRatio)+"/5":""}</button></div>`;
     const tri=u.keys.length===3;
     if(tri){const ids=u.keys.map(k=>{const f=TRF.find(x=>x.k===k);return f.cur&&t.ctMode?`tr:${t.no}:raw${f.cur}`:`tr:${t.no}:${k}`});
-      s+=`<div class="trihead">TR${t.no} ${u.keys[0]==="vrs"?"電圧":"電流"}<span class="u"> ${u.keys[0]==="vrs"?"V":(t.ctMode?"CT2次側 "+esc(t.ctMode):"A")}</span>${tmodeBtn(ids)}</div><div class="tri">`}
+      const isV=u.keys[0]==="vrs";
+      const ctb=isV?"":`<button type="button" data-ct="${t.no}">${t.ctMode?"CT<br>"+esc(t.ctRatio||"")+"/5":"電流計"}</button>`;
+      s+=trBoxHTML(t,isV?"電圧V":(t.ctMode?"CT2次"+t.ctMode:"電流A"),ctb+tmodeBtn(ids))+`<div class="tri">`}
+    else s+=trBoxHTML(t,u.keys[0]==="temp"?"温度℃":"");
     for(const k of u.keys){
       const f=TRF.find(x=>x.k===k);const id=`tr:${t.no}:${k}`;
       if(tri){const lab=f.label.replace(/^(電圧|電流) /,"");
@@ -1797,7 +1826,7 @@ function unitHTML(u){
       if(f.cur&&t.ctMode){
         const rawK="raw"+f.cur;
         s+=fieldHTML({...f,type:"num"},tv[rawK],pr[rawK]!=null&&!blank(pr[rawK])?pr[rawK]:pr[f.k],`tr:${t.no}:${rawK}`,{label:`TR${t.no} ${f.label}（CT2次側）`,unit:t.ctMode,prevNote:pr[rawK]!=null&&!blank(pr[rawK])?"（CT2次側）":"（換算後の値）",noLp:blank(pr[rawK]),textMode:textMode[`tr:${t.no}:${rawK}`]});
-      }else s+=fieldHTML({...f,type:"num"},tv[k],pr[k],id,{label:`TR${t.no} ${f.label}`,textMode:textMode[id]});
+      }else s+=fieldHTML({...f,type:"num"},tv[k],pr[k],id,{label:k==="temp"?"":`TR${t.no} ${f.label}`,unit:k==="temp"?"":undefined,textMode:textMode[id]});
     }
     if(tri)s+=`</div>`;
     return s;
@@ -1821,21 +1850,16 @@ function renderInput(){
   if(rec.editOf)h+=`<div class="banner">保存した記録（${esc(ymdJ(rec.v.C))}）を直しています。<br><span style="font-weight:400;font-size:.85em">「保存」を押したときだけ記録が書き換わります。やめるときは「キャンセル」</span></div>`;
   h+=`<div class="ftool" id="ftool"><button class="sm" id="orderBtn">⇅ 項目の並べ替え</button><button class="sm" id="nextEmpty">↓ 未入力へ</button></div>`;
   const {units,hide}=orderedUnitList(rec.cust);
-  let prevG=null,prevTr=null,open=false,trTool=false;
+  let prevG=null,open=false;
   for(const u of units){
     if(hide.has(u.key))continue;
     const body=unitHTML(u);if(!body)continue;
     if(u.g!==prevG){
       if(open)h+=`</div></div>`;
-      h+=`<div class="grp2"><div class="gh">${esc(groupTitle(u.g))}</div><div class="body">`;open=true;prevTr=null;
-      if((u.kind==="t"||u.kind==="tg"||u.kind==="note")&&u.g==="trv"&&!trTool){h+=`<div class="trtool"><label class="chk"><input type="checkbox" data-vshare ${c.trVoltShared?"checked":""}>電圧をまとめて入力（同じ系統のTRは1回）</label></div>`;trTool=true}
+      // v2-21b：変圧器の電圧・電流は白い見出しなし（青枠の□で分かる）
+      h+=`<div class="grp2">${["trv","tri"].includes(u.g)?"":`<div class="gh">${esc(groupTitle(u.g))}</div>`}<div class="body">`;open=true;
     }
-    const trKey=u.kind==="t"?"t"+u.t.no:u.kind==="tg"?u.key:null;
-    if(trKey&&trKey!==prevTr){
-      if(u.kind==="t")h+=trHeadHTML(u.t);
-      else h+=`<div class="trhead"><b>電圧（${u.ts.map(t=>"TR"+t.no).join("・")} 共通）</b><span>${esc(u.ts[0].phase==1?"単相":u.ts[0].phase==3?"三相":"")} ${u.ts[0].volt?esc(u.ts[0].volt)+"V系":""}</span></div>`;
-    }
-    prevTr=trKey;prevG=u.g;
+    prevG=u.g;
     h+=body;
   }
   if(open)h+=`</div></div>`;
