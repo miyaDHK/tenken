@@ -29,7 +29,7 @@ button.save{background:var(--warn);color:#fff;border-color:var(--warn)}
 .savedpop{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
 .savedpop div{background:#fff;color:var(--ok);border:4px solid var(--ok);border-radius:18px;padding:28px 36px;font-size:1.6em;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.3)}
 /* v2-21：上の帯のお客様の名前 */
-header.bar h1 .cname{display:inline-block;background:#fff;color:#0b1f3a;font-weight:800;padding:2px 10px;border-radius:6px;line-height:1.3}
+header.bar h1 .cname{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;background:#fff;color:#0b1f3a;font-weight:800;padding:2px 10px;border-radius:6px;line-height:1.3}
 /* v2-21：キーボードが出ているあいだは下のボタンを隠す */
 body.kb .foot{display:none!important}
 button.big{min-height:84px;font-size:1.25em}
@@ -37,9 +37,10 @@ button.sm{min-height:44px;font-size:.8em;padding:4px 12px}
 button:disabled{opacity:.4}
 input,select,textarea{font:inherit}
 .hidden{display:none!important}
-header.bar{position:sticky;top:0;z-index:20;background:var(--pri);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px}
-header.bar h1{font-size:1.05em;margin:0;flex:1;line-height:1.3;word-break:break-all}
-header.bar button{border-color:#fff;background:transparent;color:#fff;min-height:48px;padding:4px 12px}
+header.bar{position:sticky;top:0;z-index:20;background:var(--pri);color:#fff;padding:6px 8px;display:flex;align-items:center;gap:6px}
+header.bar h1{font-size:1em;margin:0;flex:1;min-width:0;line-height:1.3;white-space:nowrap;overflow:hidden}
+header.bar button{border-color:#fff;background:transparent;color:#fff;min-height:44px;padding:2px 10px;font-size:.8em;white-space:nowrap;flex:0 0 auto}
+header.bar button#actBtn{background:#fff;color:var(--pri)}
 main{padding:12px 12px 120px}
 .foot{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:2px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px}
 .foot button{flex:1}
@@ -69,14 +70,14 @@ details.grp:not([open])>summary::after{content:"▶"}
 .trhead .trbig{flex:1;min-width:0;font-weight:700;font-size:1.2em;line-height:1.35}
 .trhead .trbig .nw{display:inline-block;max-width:100%}
 /* v2-21b：TRの青枠（左の□＝何を入れる欄か／TRの名前／2段目に小さくTR番号・電圧・容量・定格電流） */
-.trbox{background:var(--pri);color:#fff;border-radius:10px;padding:6px 6px 6px 10px;margin:12px 0 6px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.trbox{background:var(--pri);color:#fff;border-radius:10px;padding:4px 6px 4px 10px;margin:8px 0 4px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
 .trbox .l{flex:1;min-width:0}
 .trbox .r1{display:flex;align-items:center;gap:8px;font-weight:700}
 .trbox .chip{font-size:.95em;background:#fff;color:var(--pri);border-radius:7px;padding:0 6px;white-space:nowrap}
-.trbox .nm{font-size:1.05em;word-break:break-all;line-height:1.3}
-.trbox .r2{font-size:.65em;opacity:.85;margin-top:3px}
+.trbox .nm{font-size:1em;word-break:break-all;line-height:1.3}
+.trbox .r2{font-size:.62em;opacity:.85;margin-top:0}
 .trbox .btns{display:flex;gap:6px;align-self:stretch}
-.trbox .btns button{font-weight:700;font-size:.62em;line-height:1.2;border:2px solid #fff;background:transparent;color:#fff;border-radius:8px;min-width:46px;padding:2px 4px;min-height:54px;margin:0}
+.trbox .btns button{font-weight:700;font-size:.62em;line-height:1.2;border:2px solid #fff;background:transparent;color:#fff;border-radius:8px;min-width:42px;padding:2px 4px;min-height:40px;margin:0}
 .trbox .btns button.tmode{font-size:.8em}
 .trbox .btns button.tmode.on{background:#fff;color:var(--pri)}
 .trbox+.fld{border-top:none;padding-top:4px}
@@ -84,14 +85,20 @@ details.grp:not([open])>summary::after{content:"▶"}
 .trtool{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 4px}
 .b-off{color:#555;border-color:#999;background:#eee}
 .cust.off{opacity:.6}
-.fld{border-top:1px solid #e2e6ec;padding:12px 0}
+.fld{border-top:1px solid #e2e6ec;padding:8px 0}
 .fld:first-child{border-top:none}
 .fld .lab{font-weight:700;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .fld .lab .u{font-weight:400;color:var(--sub);font-size:.85em}
 .fld .prev{font-size:.9em;color:var(--ink);margin:2px 0 6px}
 .fld .prev b{font-size:1.1em}
+/* v2-21d：欄の名前と「前回」を1行に */
+.lp{display:flex;align-items:baseline;gap:2px 14px;flex-wrap:wrap;margin-bottom:4px}
+.lp .prev{margin:0}
+.lp .lab.grow{flex:1 1 auto}
+.tri .lp{gap:0 6px}
+.blanks a{display:inline-block;margin:4px 14px 4px 0;color:var(--pri);font-weight:700}
 .row{display:flex;gap:8px;align-items:stretch}
-.row input{flex:1;min-width:0;font-size:1.4em;padding:8px 10px;border:2px solid var(--line);border-radius:10px;height:60px;background:#fff;color:var(--ink)}
+.row input{flex:1;min-width:0;font-size:1.4em;padding:8px 10px;border:2px solid var(--line);border-radius:10px;height:52px;background:#fff;color:var(--ink)}
 .row input:focus{outline:3px solid var(--pri2);border-color:var(--pri2)}
 .row button{min-width:56px;padding:4px 8px}
 .row textarea{flex:1;min-width:0;font-size:1em;padding:8px 10px;border:2px solid var(--line);border-radius:10px;min-height:60px}
@@ -178,11 +185,11 @@ details.hist{margin:6px 0 10px;background:#fff;border:1px solid var(--line);bord
 .pair .fld .row{display:flex;gap:4px}.pair .fld .row input{flex:1 1 auto;min-width:0;width:100%}.pair .fld .row button{min-width:38px;flex:0 0 auto;padding-left:4px;padding-right:4px}.pair .fld{min-width:0}
 .iorbtn{padding-top:2.4em}
 .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-items:start}
-.tri .fld{min-width:0;padding:6px 0;border-top:none}
-.tri .fld .lab{font-size:.85em}
-.tri .fld .prev{font-size:.75em;margin:0 0 2px}
+.tri .fld{min-width:0;padding:4px 0;border-top:none}
+.tri .fld .lab{font-size:.78em}
+.tri .fld .prev{font-size:.72em;margin:0}
 .tri .fld .row button{display:none}
-.tri .fld .row input{font-size:1.2em;height:56px;padding:4px 6px;text-align:center}
+.tri .fld .row input{font-size:1.2em;height:48px;padding:4px 6px;text-align:center}
 .tri.c2{grid-template-columns:1fr 1fr}
 .tri .opts{gap:4px}.tri .opts button{min-width:0;flex:1 1 40%;padding:2px;min-height:48px}
 .fld.back{background:#fff4d6;border-radius:8px;transition:background 1s}
@@ -192,8 +199,7 @@ details.hist{margin:6px 0 10px;background:#fff;border:1px solid var(--line);bord
 .prev[data-lp]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
 .prev[data-lp] b{border-bottom:1px dashed #889}
 .prev.lp{background:#fff4d6;border-radius:6px}
-.ftool{position:sticky;top:var(--barH,60px);z-index:15;display:flex;justify-content:flex-end;gap:8px;padding:6px 0;margin-bottom:6px;background:var(--bg);transition:transform .2s,opacity .2s}
-.ftool.hid{transform:translateY(-120%);opacity:0;pointer-events:none}
+.ftool{display:flex;justify-content:flex-end;gap:8px;padding:0 0 6px}
 .kv.eq{align-items:center}
 .tsplit{display:grid;gap:8px}.tsplit label{display:flex;flex-direction:column;gap:2px}.tsplit input{width:100%;min-width:0;font-size:1.1em;padding:10px;border:2px solid var(--line);border-radius:10px;box-sizing:border-box}
 .ritem{display:flex;align-items:center;justify-content:space-between;gap:8px}.ritem .rgo{flex:1;cursor:pointer}
@@ -212,7 +218,7 @@ details.hist{margin:6px 0 10px;background:#fff;border:1px solid var(--line);bord
 </head>
 <body>
 
-<header class="bar" id="bar"><button id="backBtn" class="hidden">←</button><h1 id="title">月次点検</h1><button id="feeBtn" class="hidden">料金</button><button id="setBtn">設定</button></header>
+<header class="bar" id="bar"><button id="backBtn" class="hidden">←</button><h1 id="title">月次点検</h1><button id="feeBtn" class="hidden">料金</button><button id="setBtn">設定</button><button id="actBtn" class="hidden"></button></header>
 <main id="view"></main>
 <div class="foot hidden" id="foot"></div>
 <div id="formHost"></div>
@@ -223,7 +229,7 @@ details.hist{margin:6px 0 10px;background:#fff;border:1px solid var(--line);bord
 /* ================== 小さな道具 ================== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const APP_VER="v2-21c";
+const APP_VER="v2-21d";
 const DASH="―";
 const isDashStr=v=>typeof v==="string"&&/^[\s]*[-－ー―‐ｰ−]+[\s]*$/.test(v);
 function normDash(v){return isDashStr(v)?DASH:v}
@@ -432,7 +438,11 @@ function statusOf(c){
 
 /* ================== 画面切り替え ================== */
 let screen="home",tab="month",cur=null; // cur={cust, rec(draft), prev}
-function setBar(title,back,fee,isCust){const t=$("#title");if(isCust){t.innerHTML="";const sp=document.createElement("span");sp.className="cname";sp.textContent=title;t.appendChild(sp)}else t.textContent=title;$("#backBtn").classList.toggle("hidden",!back);$("#feeBtn").classList.toggle("hidden",!fee);requestAnimationFrame(()=>document.documentElement.style.setProperty("--barH",$("#bar").offsetHeight+"px"))}
+/* v2-21d：青帯の名前は1行。入らないときは字を小さく（それでも入らなければ…） */
+function fitTitle(){const sp=$("#title .cname");if(!sp)return;sp.style.fontSize="";let fs=1;while(sp.scrollWidth>sp.clientWidth+1&&fs>0.62){fs-=0.04;sp.style.fontSize=fs+"em"}}
+/* v2-21d：opt.backLabel＝左のボタンの字（なければ ←）、opt.act＝右のボタン [字,動き]、opt.noSet＝設定ボタンを出さない */
+function setBar(title,back,fee,isCust,opt){opt=opt||{};$("#backBtn").textContent=opt.backLabel||"←";$("#setBtn").classList.toggle("hidden",!!opt.noSet);
+  {const ab=$("#actBtn");if(opt.act){ab.textContent=opt.act[0];ab.onclick=opt.act[1];ab.classList.remove("hidden")}else{ab.classList.add("hidden");ab.onclick=null}}const t=$("#title");if(isCust){t.innerHTML="";const sp=document.createElement("span");sp.className="cname";sp.textContent=title;t.appendChild(sp)}else t.textContent=title;$("#backBtn").classList.toggle("hidden",!back);$("#feeBtn").classList.toggle("hidden",!fee);requestAnimationFrame(()=>{fitTitle();document.documentElement.style.setProperty("--barH",$("#bar").offsetHeight+"px")})}
 $("#feeBtn").onclick=()=>showFee();
 $("#backBtn").onclick=()=>{if(screen==="confirm")backToInput(cur.rec.cust);else if(isEditing())cancelEdit();else goHome()};
 $("#setBtn").onclick=()=>showSettings();
@@ -599,10 +609,9 @@ function openInput(name,keepScroll,restore){
   const prev=lastRec(name,null,rec.editOf||"__");
   const prevBefore=rec.editOf?lastRec(name,rec.v.C,rec.editOf):prev;
   cur={rec,prev:prevBefore,c:cust(name)||{name}};
-  setBar(name,true,true,true);
-  setFoot(rec.editOf?`<button id="cancelEdit">キャンセル</button><button class="pri" id="toConfirm">確認へ</button>`:`<button class="pri" id="toConfirm">確認へ</button>`);
-  $("#toConfirm").onclick=()=>openConfirm();
-  if(rec.editOf)$("#cancelEdit").onclick=()=>cancelEdit();
+  // v2-21d：キャンセル・確認へは上の青帯に（キーボードが消えたときに下のボタンを勢いで押さないように）
+  setBar(name,true,false,true,{backLabel:rec.editOf?"キャンセル":"顧客一覧へ",noSet:true,act:["確認へ",()=>openConfirm()]});
+  setFoot("");
   renderInput();
   if(restore){const id=lastFid[name];let el=null;try{el=id&&document.querySelector(`#view [data-fid="${CSS.escape(id)}"]`)}catch(e){}
     if(el){const d=el.closest("details");if(d)d.open=true;el.scrollIntoView({block:"center"});el.classList.add("back");setTimeout(()=>el.classList.remove("back"),1500)}else window.scrollTo(0,lastY[name]||0)}
@@ -635,8 +644,8 @@ function fieldHTML(f,val,prev,id,opts){
     inner=`<div class="row"><input data-id="${id}" value="${esc(showVal(f.type==="date"?null:f,val)||(f.type==="date"?val||"":""))}" inputmode="${im}" enterkeyhint="next" placeholder="${ph}" autocomplete="off">
       ${f.type==="date"||f.type==="time"?"":`<button type="button" data-dash="1" title="測定なし">―</button>`}${f.type==="num"?`<button type="button" data-mode="1" class="sm">${opts.textMode?"123":"あ"}</button>`:""}</div>`;
   }
-  return `<div class="fld" data-fid="${id}"><div class="lab">${esc(opts.label||f.label)}${unit?`<span class="u">${esc(unit)}</span>`:""}${f.tpl?`<span class="mvb"><button type="button" class="sm" data-mv="-1" title="上のコメントと入れ替え">↑</button><button type="button" class="sm" data-mv="1" title="下のコメントと入れ替え">↓</button></span>`:""}</div>
-   <div class="prev"${(f.type==="text"||f.type==="num")&&pv!==""&&!opts.noLp?' data-lp="1"':""}>前回：<b>${pv===""?"―":esc(pv)}</b>${opts.prevNote?` <span class="note">${esc(opts.prevNote)}</span>`:""}</div>${inner}<div class="msgs"></div></div>`;
+  return `<div class="fld" data-fid="${id}"><div class="lp"><div class="lab${f.tpl?" grow":""}">${esc(opts.label||f.label)}${unit?`<span class="u">${esc(unit)}</span>`:""}${f.tpl?`<span class="mvb"><button type="button" class="sm" data-mv="-1" title="上のコメントと入れ替え">↑</button><button type="button" class="sm" data-mv="1" title="下のコメントと入れ替え">↓</button></span>`:""}</div>
+   <div class="prev"${(f.type==="text"||f.type==="num")&&pv!==""&&!opts.noLp?' data-lp="1"':""}>前回：<b>${pv===""?"―":esc(pv)}</b>${opts.prevNote?` <span class="note">${esc(opts.prevNote)}</span>`:""}</div></div>${inner}<div class="msgs"></div></div>`;
 }
 const textMode={};
 function itemsFor(name){return S.items.filter(it=>it.name&&(blank(it.target)||it.target==="全"||it.target==="全員"||String(it.target).split(/[\/／,、]/).map(s=>s.trim()).includes(name)))}
@@ -676,15 +685,13 @@ function revealField(el){
   const go=()=>{
     const vv=window.visualViewport;
     const barH=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--barH"))||60;
-    const ft=$("#ftool");const ftH=ft&&!ft.classList.contains("hid")?ft.offsetHeight:0;
     const gap=8;
-    const visTop=barH+ftH+gap;
+    const visTop=Math.max(barH,vv?vv.offsetTop:0)+gap;   // キーボードが出ると青帯は画面の外に押し出される
     const visBot=(vv?vv.offsetTop+vv.height:window.innerHeight)-gap;
     const tTop=top.getBoundingClientRect().top;
     const inp=fld.querySelector("input,textarea,.opts")||fld;const iBot=inp.getBoundingClientRect().bottom;
     if(tTop>=visTop&&iBot<=visBot)return;            // 見えている → 動かさない
-    let d=tTop-(barH+gap);                            // 上の帯のすぐ下へ
-    if(d<0&&ft)d-=ft.offsetHeight;                    // 上へ戻るときは並べ替えの帯が出るので、その分も空ける
+    const d=tTop-visTop;                              // 上の帯（見えている上の端）のすぐ下へ
     window.scrollBy({top:d,behavior:"smooth"});
   };
   go();setTimeout(go,350);                            // キーボードが出てきて見える範囲が変わったときの見直し
@@ -774,7 +781,7 @@ function bindInput(){
     const a=document.activeElement;const tgt=a&&ids.some(id=>a.closest&&a.closest(".fld")&&a.closest(".fld").dataset.fid===id)?a:first;if(tgt){tgt.blur();setTimeout(()=>tgt.focus(),50)}});
   v.querySelectorAll("[data-ct]").forEach(b=>b.onclick=()=>ctDialog(Number(b.dataset.ct)));
   const ob=$("#orderBtn");if(ob)ob.onclick=()=>orderDialog(cur.rec.cust);
-  const ne=$("#nextEmpty");if(ne)ne.onclick=()=>gotoEmpty();
+  const fb2=$("#feeBtn2");if(fb2)fb2.onclick=()=>showFee();
   v.querySelectorAll("[data-flag]").forEach(b=>b.onchange=()=>{cur.rec.v[b.dataset.flag]=b.checked?"1":"";persist();const y=window.scrollY;renderInput();window.scrollTo(0,y)});
   v.querySelectorAll("[data-vshare]").forEach(b=>b.onchange=()=>{if(!cur.c||!cust(cur.rec.cust))return;cur.c.trVoltShared=b.checked?"1":"";S.mastersDirty=true;persist();renderInput()});
 }
@@ -1024,18 +1031,39 @@ function openConfirm(){
   const {rec,c}=cur;
   if(rec.v.D){const t=normTime(rec.v.D);if(t)rec.v.D=t}
   const ws=collectWarnings();
-  setBar(rec.cust,true,true,true);
-  setFoot(`<button id="cBack">入力に戻る</button><button class="pri" id="cDone">保存</button>`);
-  $("#cBack").onclick=()=>backToInput(rec.cust);
-  $("#cDone").onclick=()=>finalize();
+  const bl=collectBlanks();
+  setBar(rec.cust,true,false,true,{backLabel:"入力へ",noSet:true,act:["保存",()=>finalize()]});
+  setFoot("");
   $("#view").innerHTML=`
    <div class="card"><h2>${ws.length?`警告 ${ws.length}件`:"警告はありません"}</h2>
     ${ws.length?`<ul class="warnlist">${ws.map(w=>`<li><a href="#" data-go="${esc(w.id)}">${esc(w.label)}</a>：${esc(warnText(w))}</li>`).join("")}</ul><p class="note">警告があっても保存できます。</p>`:""}</div>
-   <div class="card ref" style="border-radius:12px">${refTable(calcRef(rec,cur.prev,c))}</div>
+   ${bl.length?`<div class="card"><h2>未入力 ${bl.length}件</h2><div class="blanks">${bl.map(w=>`<a href="#" data-go="${esc(w.id)}">${esc(w.label)}</a>`).join("")}</div><p class="note">未入力があっても保存できます。はからない欄は「―」を入れるか、「⇅ 項目の並べ替え」でチェックを外すと出なくなります。</p></div>`:""}
+   <div class="card ref" style="border-radius:12px">${refTable(calcRef(rec,cur.prev,c))}<button class="sm" id="cFee" style="width:100%;margin-top:8px">電気料金の概算</button></div>
    <div class="card"><h2>用紙のプレビュー</h2><div class="preview" id="pv"></div><p class="note">「保存」を押すと点検記録になり、PDFを作れます。</p></div>`;
   $("#view").querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault();openInput(rec.cust,true);setTimeout(()=>{const el=document.querySelector(`[data-fid="${a.dataset.go}"]`);if(el){const d=el.closest("details");if(d)d.open=true;el.scrollIntoView({block:"center"});const i=el.querySelector("input,textarea");if(i)i.focus()}},80)});
+  $("#cFee").onclick=()=>showFee();
   showPreview(rec);
   window.scrollTo(0,0);
+}
+/* v2-21d：入力画面に出ている欄で、まだ入れていないもの（コメント・定型文・発電機・設備点検結果は数えない。「―」は入力済み） */
+function collectBlanks(){
+  const {rec,c}=cur;const out=[];const {units,hide}=orderedUnitList(rec.cust);
+  const PRE={kenshin:"検針 ",genzai:"現在値 "};
+  for(const u of units){
+    if(hide.has(u.key))continue;
+    if(u.kind==="f"){if(u.key==="gen")continue;
+      for(const k of u.keys){const f=FIELD[k];if(!f||f.tpl||f.gen||f.result)continue;
+        if(!(["num","date","time"].includes(f.type)||k==="BS"||k==="O"))continue;
+        if(f.show&&!f.show(c))continue;
+        if(blank(rec.v[k]))out.push({id:"v:"+k,label:(PRE[u.g]||"")+f.label})}}
+    else if(u.kind==="t"){const t=u.t;const tv=rec.trs[t.no]||{};
+      for(const k of u.keys){const f=TRF.find(x=>x.k===k);
+        if(k==="leakR"&&!(iorOpen[rec.cust+":"+t.no]||!blank(tv.leakR)||iorUsed(rec.cust,t.no)))continue;
+        if(blank(tv[k]))out.push({id:f.cur&&t.ctMode?`tr:${t.no}:raw${f.cur}`:`tr:${t.no}:${k}`,label:`TR${t.no} ${t.name} ${f.label}`})}}
+    else if(u.kind==="tg"){const nos=u.ts.map(t=>t.no).join(".");const tv=rec.trs[u.ts[0].no]||{};
+      for(const k of u.keys){const f=TRF.find(x=>x.k===k);if(blank(tv[k]))out.push({id:`trg:${nos}:${k}`,label:`${u.ts.map(t=>"TR"+t.no).join("・")} ${f.label}`})}}
+  }
+  return out;
 }
 function showPreview(rec){
   const pv=$("#pv");if(!pv)return;
@@ -1857,22 +1885,13 @@ function unitHTML(u){
   }
   return "";
 }
-function gotoEmpty(){
-  const top=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--barH"))||60)+60;
-  const flds=[...document.querySelectorAll("#view .fld")].filter(f=>{if(f.classList.contains("flagfld"))return false;const i=f.querySelector("input[data-id]");return i&&blank(i.value)});
-  if(!flds.length){toast("未入力の項目はありません");return}
-  const next=flds.find(f=>f.getBoundingClientRect().top>top+5)||flds[0];
-  const i=next.querySelector("input");if(i)i.focus({preventScroll:true});revealField(next);
-}
-let lastSY=0;
-window.addEventListener("scroll",()=>{const t=$("#ftool");const y=window.scrollY;if(t){if(y>lastSY+4&&y>120)t.classList.add("hid");else if(y<lastSY-4)t.classList.remove("hid")}lastSY=y},{passive:true});
 function renderInput(){
   const {rec,c}=cur;
   const v=$("#view");
   let h="";
   if(cur.prev)h+=`<div class="note" style="margin-bottom:8px">前回の点検：${esc(ymdJ(cur.prev.v.C))}</div>`;else h+=`<div class="note" style="margin-bottom:8px">前回の記録はありません</div>`;
   if(rec.editOf)h+=`<div class="banner">保存した記録（${esc(ymdJ(rec.v.C))}）を直しています。<br><span style="font-weight:400;font-size:.85em">「保存」を押したときだけ記録が書き換わります。やめるときは「キャンセル」</span></div>`;
-  h+=`<div class="ftool" id="ftool"><button class="sm" id="orderBtn">⇅ 項目の並べ替え</button><button class="sm" id="nextEmpty">↓ 未入力へ</button></div>`;
+  h+=`<div class="ftool" id="ftool"><button class="sm" id="feeBtn2">料金</button><button class="sm" id="orderBtn">⇅ 項目の並べ替え</button></div>`;
   const {units,hide}=orderedUnitList(rec.cust);
   let prevG=null,open=false;
   for(const u of units){
