@@ -31,10 +31,11 @@ button.save{background:var(--warn);color:#fff;border-color:var(--warn)}
 /* v2-21：上の帯のお客様の名前 */
 header.bar h1 .cname .dd{font-size:.7em;margin-left:6px;color:#0b1f3a}
 header.bar h1 .cname.menu{cursor:pointer}
-header.bar h1 .cname{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;background:#fff;color:#0b1f3a;font-weight:800;padding:2px 10px;border-radius:6px;line-height:1.3}
+header.bar h1 .cname{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;background:#fff;color:#0b1f3a;font-weight:800;padding:2px 10px;border-radius:6px;line-height:1.3;font-size:1.25em}
 /* v2-21：キーボードが出ているあいだは下のボタンを隠す */
 body.kb .foot{display:none!important}
 button.big{min-height:84px;font-size:1.25em}
+.row button.lead{min-width:48px;padding:4px 8px}.row button.lead.on{background:var(--pri);color:#fff}
 button.sm{min-height:44px;font-size:.8em;padding:4px 12px}
 button:disabled{opacity:.4}
 input,select,textarea{font:inherit}
@@ -231,7 +232,7 @@ details.hist{margin:6px 0 10px;background:#fff;border:1px solid var(--line);bord
 /* ================== 小さな道具 ================== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const APP_VER="v2-21e";
+const APP_VER="v2-21f";
 const DASH="―";
 const isDashStr=v=>typeof v==="string"&&/^[\s]*[-－ー―‐ｰ−]+[\s]*$/.test(v);
 function normDash(v){return isDashStr(v)?DASH:v}
@@ -335,7 +336,7 @@ const GROUPS=[
  ],ref:true},
  {id:"juden",title:"受電",fields:[
   {k:"R",label:"受電電力",type:"num",unit:"kW",h:"受電電力"},
-  {k:"S",label:"受電力率",type:"num",unit:"",h:"受電力率",freeText:true},
+  {k:"S",label:"受電力率",type:"num",unit:"",h:"受電力率",freeText:true,lead:true},
   {k:"T",label:"受電電圧 R-S",type:"num",unit:"V",h:"受電電圧RS",chk:"volt"},
   {k:"U",label:"受電電圧 S-T",type:"num",unit:"V",h:"受電電圧ST",chk:"volt"},
   {k:"V",label:"受電電圧 T-R",type:"num",unit:"V",h:"受電電圧TR",chk:"volt"},
@@ -441,7 +442,7 @@ function statusOf(c){
 /* ================== 画面切り替え ================== */
 let screen="home",tab="month",cur=null; // cur={cust, rec(draft), prev}
 /* v2-21d：青帯の名前は1行。入らないときは字を小さく（それでも入らなければ…） */
-function fitTitle(){const sp=$("#title .cname");if(!sp)return;sp.style.fontSize="";let fs=1;while(sp.scrollWidth>sp.clientWidth+1&&fs>0.62){fs-=0.04;sp.style.fontSize=fs+"em"}}
+function fitTitle(){const sp=$("#title .cname");if(!sp)return;sp.style.fontSize="";let fs=1.25;while(sp.scrollWidth>sp.clientWidth+1&&fs>0.62){fs-=0.04;sp.style.fontSize=fs+"em"}}
 /* v2-21d：opt.backLabel＝左のボタンの字（なければ ←）、opt.act＝右のボタン [字,動き]、opt.noSet＝設定ボタンを出さない
    v2-21e：opt.menu＝お客様の名前を押したときの動き（名前の横に ▼） */
 function setBar(title,back,fee,isCust,opt){opt=opt||{};$("#backBtn").textContent=opt.backLabel||"←";$("#setBtn").classList.toggle("hidden",!!opt.noSet);
@@ -459,6 +460,8 @@ function unsavedPrompt(){
   sh.innerHTML=`<div class="pane"><h3 style="color:var(--warn)">⚠ 前の日の点検をバックアップしていません</h3><p>点検記録 ${n}件が、まだOneDriveにバックアップされていません。今すぐバックアップしてください。</p><div class="btncol"><button class="save" id="upSave">今すぐバックアップする</button><button id="upLater">あとで</button></div></div>`;
   document.body.appendChild(sh);sh.querySelector("#upLater").onclick=()=>sh.remove();sh.querySelector("#upSave").onclick=()=>{sh.remove();shareCsv()};
 }
+/* v2-21f：ホームを描き直す（タブ・検索・スクロールはそのまま） */
+function renderHomeKeep(){const q=$("#q")?$("#q").value:"";const y=window.scrollY;goHome();if(q&&$("#q")){$("#q").value=q;renderList(q)}window.scrollTo(0,y)}
 function goHome(){
   screen="home";cur=null;setBar("月次点検",false);setFoot("");
   const v=$("#view");
@@ -492,7 +495,13 @@ function renderList(q){
   if(nq)cs=cs.filter(c=>normKey(c.name).includes(nq));
   else if(tab==="month")cs=cs.filter(dueThisMonth);
   const rank={draft:1,todo:2,done:3,off:4};
-  cs.sort((a,b)=>rank[statusOf(a)]-rank[statusOf(b)]||a.name.localeCompare(b.name,"ja"));
+  /* v2-21f：点検済みは今回の点検日が新しい順、未点検は前回の点検日が古い順（前回なしがいちばん上） */
+  const st=new Map(cs.map(c=>[c,statusOf(c)]));
+  const when=c=>{const l=lastRec(c.name);return l?(l.v.C||"")+" "+(l.v.D||""):""};
+  cs.sort((a,b)=>{const sa=st.get(a),sb=st.get(b);if(sa!==sb)return rank[sa]-rank[sb];
+    if(sa==="done"){const d=when(b).localeCompare(when(a));if(d)return d}
+    else if(sa==="todo"){const d=when(a).localeCompare(when(b));if(d)return d}
+    return a.name.localeCompare(b.name,"ja")});
   const lab={todo:["未点検","b-todo"],draft:["入力途中","b-todo"],done:["点検済み","b-done"],off:["","b-off"]};
   $("#list").innerHTML=cs.length?cs.map(c=>{const st=statusOf(c),l=lastRec(c.name);return `<div class="cust ${st==="off"?"off":""}" data-n="${esc(c.name)}"><div class="l"><div class="nm">${esc(c.name)}</div><div class="meta">頻度 ${esc(c.freq||"―")}　前回 ${l?esc(md(l.v.C)):"なし"}${st!=="draft"&&S.drafts[c.name]&&!S.drafts[c.name].editOf?`　<span style="color:var(--warn);font-weight:700">入力途中あり</span>`:""}</div></div><span class="badge ${lab[st][1]}">${st==="off"?esc(c.status):lab[st][0]}</span></div>`}).join(""):`<p class="note">該当する顧客がありません。</p>`;
   document.querySelectorAll(".cust").forEach(el=>el.onclick=()=>custMenu(el.dataset.n));
@@ -507,7 +516,7 @@ function custMenu(name){
    ${d?(()=>{const sd=draftStart(d);const old=monthIdx(sd)!==monthIdx(today());return `<button class="pri" id="mStart">入力の続きから<span style="${old?"color:#ffd0cc;":""}font-size:.85em">（${esc(md(sd))}に開始${old?"・先月以前":""}）</span></button>${old?`<p class="msg warn" style="margin:0">先月以前に始めた入力途中です。点検日を確かめてください</p>`:""}<button class="dangerbtn" id="mDrop">入力途中を捨てる</button>`})():`<button class="pri" id="mStart">点検を始める</button>`}
    <button id="mSet">顧客の設定（頻度・解約など）</button>
    </div><h3 style="margin-top:16px">過去の記録（用紙の再発行・修正）</h3>
-   ${rs.map(r=>`<div class="item ritem"><span class="rgo" data-id="${esc(r.id)}">${esc(ymdJ(r.v.C))} ${esc(r.v.D||"")} ${r.saved?"":"<b style='color:var(--warn)'>バックアップ前</b>"}</span>${!r.saved&&r._orig?`<button class="sm" data-undo="${esc(r.id)}">直しを取り消す</button>`:""}</div>`).join("")||"<p class='note'>まだありません</p>"}
+   ${rs.map(r=>`<div class="item ritem"><span class="rgo" data-id="${esc(r.id)}">${esc(ymdJ(r.v.C))} ${esc(r.v.D||"")} ${r.saved?"":"<b style='color:var(--warn);white-space:nowrap'>B/U未</b>"}</span>${!r.saved&&r._orig?`<button class="sm" data-undo="${esc(r.id)}">直しを取り消す</button>`:""}</div>`).join("")||"<p class='note'>まだありません</p>"}
    <button style="width:100%;margin-top:8px" id="mClose">閉じる</button></div>`;
   document.body.appendChild(sh);
   sh.onclick=e=>{if(e.target===sh)sh.remove()};
@@ -546,7 +555,9 @@ function custSettings(name){
   const sh=document.createElement("div");sh.className="sheet";
   const opt=(id,list,val)=>`<div class="opts" id="${id}">${list.map(([k,l])=>`<button data-k="${esc(k)}" class="${String(val)===k?"on":""}">${esc(l)}</button>`).join("")}</div>`;
   sh.innerHTML=`<div class="pane"><h3>${esc(name)}：顧客の設定</h3>
-   <p class="note">頻度</p>${opt("cfF",[["毎","毎月"],["奇","奇数月"],["偶","偶数月"],["隔","隔月"],["3","3か月おき"]],freq)}
+   <button id="cfOrd" style="width:100%">項目の並べ替え</button>
+   <p class="note" style="margin-top:4px">並べ替えは、並べ替えの画面の「決定」で決まります（下の「決定」「やめる」とは別です）。</p>
+   <p class="note" style="margin-top:14px">頻度</p>${opt("cfF",[["毎","毎月"],["奇","奇数月"],["偶","偶数月"],["隔","隔月"],["3","3か月おき"]],freq)}
    <p class="note" style="margin-top:14px">状態（解約・別管理は「今月の点検先」に出ません）</p>${opt("cfS",[["契約中","契約中"],["解約","解約"],["別管理","別管理"]],status)}
    <p class="note" style="margin-top:14px">設備の有無（「無」の項目は設備点検結果が「―」になります。VCTの温度は、温度の入力欄を出すかどうかだけです）</p>
    ${EQUIP.map(([k,l,kind])=>`<div class="kv eq"><span>${esc(l)}</span>${kind==="vct"?`<div class="opts" data-eqo="${k}">${[["有","書く（キュービクル内）"],["無","書かない（電柱上）"]].map(([o,ol])=>`<button data-k="${o}" class="${(present(c,k)?"有":"無")===o?"on":""}">${ol}</button>`).join("")}</div>`:kind==="cap"?`<input data-eq="${k}" value="${esc(has(c[k])?c[k]:"")}" placeholder="無（空欄）／例 24kvar" style="width:9em">`:`<div class="opts" data-eqo="${k}">${["有","無"].map(o=>`<button data-k="${o}" class="${(present(c,k)?"有":"無")===o?"on":""}">${o}</button>`).join("")}</div>`}</div>`).join("")}
@@ -567,13 +578,15 @@ function custSettings(name){
   const wire={};sh.querySelectorAll("[data-wire]").forEach(box=>box.querySelectorAll("button").forEach(b=>b.onclick=()=>{wire[box.dataset.wire]=b.dataset.k;box.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))}));
   const eq={};sh.querySelectorAll("[data-eqo]").forEach(box=>box.querySelectorAll("button").forEach(b=>b.onclick=()=>{eq[box.dataset.eqo]=b.dataset.k;box.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))}));
   sh.querySelector("#cfNo").onclick=()=>sh.remove();
+  /* v2-21f：点検の前に並べ替えだけしておける（入力途中は作らない） */
+  sh.querySelector("#cfOrd").onclick=()=>orderDialog(name,()=>{if(screen==="input"&&cur&&cur.rec.cust===name)backToField();else if(screen==="home")renderHomeKeep()});
   sh.querySelector("#cfOk").onclick=()=>{if(!confirm("顧客の設定を上書きします。よろしいですか？"))return;
     for(const [k,v] of Object.entries(eq))c[k]=v==="有"?"○":"×";
     for(const [no,w] of Object.entries(wire)){const t=trsOf(name).find(x=>String(x.no)===no);if(t)t.wire=w==="2"?"V":w==="3"?"3台":"通常"}
     sh.querySelectorAll("[data-eq]").forEach(i=>c[i.dataset.eq]=i.value.trim());
     const d=S.drafts[name];if(d)for(const f of FIELD_RESULT()){if(!f.dep)continue;if(!present(c,f.dep))d.v[f.k]="―";else if(d.v[f.k]==="―"||blank(d.v[f.k]))d.v[f.k]="〇"}
     c.gen=genV==="なし"?"":genV;c.kiji=sh.querySelector("#cfK").value.trim();c.note1=sh.querySelector("#cfN1").value.trim();c.note2=sh.querySelector("#cfN2").value.trim();if(d&&c.gen)d.v.CC=c.gen;
-    c.freq=freq;c.status=status==="契約中"?"":status;c.trVoltShared=sh.querySelector("#cfV").checked?"1":"";c.pdfName=sh.querySelector("#cfP").value.trim();S.mastersDirty=true;persist(true);sh.remove();if(screen==="input")renderInput();else goHome()};
+    c.freq=freq;c.status=status==="契約中"?"":status;c.trVoltShared=sh.querySelector("#cfV").checked?"1":"";c.pdfName=sh.querySelector("#cfP").value.trim();S.mastersDirty=true;persist(true);sh.remove();if(screen==="input")backToField();else goHome()};
 }
 /* ---------- 新しい下書き ---------- */
 function newDraft(name){
@@ -645,7 +658,7 @@ function fieldHTML(f,val,prev,id,opts){
     const im=f.type==="num"?(opts.textMode?"text":"decimal"):(f.type==="date"||f.type==="time"?"numeric":"text");
     const ph=f.type==="date"?"例 20260213":f.type==="time"?"例 0930":"";
     inner=`<div class="row"><input data-id="${id}" value="${esc(showVal(f.type==="date"?null:f,val)||(f.type==="date"?val||"":""))}" inputmode="${im}" enterkeyhint="next" placeholder="${ph}" autocomplete="off">
-      ${f.type==="date"||f.type==="time"?"":`<button type="button" data-dash="1" title="測定なし">―</button>`}${f.type==="num"?`<button type="button" data-mode="1" class="sm">${opts.textMode?"123":"あ"}</button>`:""}</div>`;
+      ${f.type==="date"||f.type==="time"?"":`<button type="button" data-dash="1" title="測定なし">―</button>`}${f.lead?["進","遅"].map(k=>`<button type="button" data-lead="${k}" class="sm lead${String(val||"").startsWith(k)?" on":""}">${k}</button>`).join(""):f.type==="num"?`<button type="button" data-mode="1" class="sm">${opts.textMode?"123":"あ"}</button>`:""}</div>`;
   }
   return `<div class="fld" data-fid="${id}"><div class="lp"><div class="lab${f.tpl?" grow":""}">${esc(opts.label||f.label)}${unit?`<span class="u">${esc(unit)}</span>`:""}${f.tpl?`<span class="mvb"><button type="button" class="sm" data-mv="-1" title="上のコメントと入れ替え">↑</button><button type="button" class="sm" data-mv="1" title="下のコメントと入れ替え">↓</button></span>`:""}</div>
    <div class="prev"${(f.type==="text"||f.type==="num")&&pv!==""&&!opts.noLp?' data-lp="1"':""}>前回：<b>${pv===""?"―":esc(pv)}</b>${opts.prevNote?` <span class="note">${esc(opts.prevNote)}</span>`:""}</div></div>${inner}<div class="msgs"></div></div>`;
@@ -757,6 +770,10 @@ function bindInput(){
   v.querySelectorAll("[data-res]").forEach(b=>b.onclick=()=>{const fld=b.closest(".fld");const ta=fld.querySelector("textarea");const o=b.dataset.res;
     ta.value=o==="書かない"?"":o;setById("v:RES",o);lastFid[cur.rec.cust]="v:RES";fld.querySelectorAll("[data-res]").forEach(x=>x.classList.toggle("on",x===b))});
   v.querySelectorAll("[data-dash]").forEach(b=>b.onclick=()=>{const fld=b.closest(".fld");const inp=fld.querySelector("input");inp.value=DASH;setById(fld.dataset.fid,DASH);runChecks(fld);renderRef();focusNext(inp)});
+  /* v2-21f：受電力率の「進」「遅」。押すと頭に付く（もう一度押すと外れる） */
+  v.querySelectorAll("[data-lead]").forEach(b=>b.onclick=()=>{const fld=b.closest(".fld");const inp=fld.querySelector("input");const k=b.dataset.lead;
+    let t=String(inp.value||"").replace(/^[進遅]\s*/,"");if(isDashStr(t))t="";const had=String(inp.value||"").startsWith(k);
+    inp.value=had?t:k+t;setById(fld.dataset.fid,inp.value);fld.querySelectorAll("[data-lead]").forEach(x=>x.classList.toggle("on",!had&&x===b));runChecks(fld);renderRef()});
   v.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{const fld=b.closest(".fld");const id=fld.dataset.fid;textMode[id]=!textMode[id];const inp=fld.querySelector("input");inp.setAttribute("inputmode",textMode[id]?"text":"decimal");b.textContent=textMode[id]?"123":"あ";inp.blur();setTimeout(()=>inp.focus(),50)});
   v.querySelectorAll("[data-tpl]").forEach(b=>b.onclick=()=>pickTemplate(b.closest(".fld")));
   /* v2-18：コメントを となり（画面の並びで上下）と入れ替える */
@@ -770,7 +787,7 @@ function bindInput(){
   v.querySelectorAll("[data-lp]").forEach(el=>{let t=null;const cancel=()=>{clearTimeout(t);el.classList.remove("lp")};
     el.addEventListener("pointerdown",()=>{el.classList.add("lp");t=setTimeout(()=>{el.classList.remove("lp");const fld=el.closest(".fld");const inp=fld.querySelector("input[data-id],textarea[data-id]");if(!inp)return;const txt=el.querySelector("b").textContent;const ta=inp.tagName==="TEXTAREA";
       if(!blank(inp.value)&&inp.value!==txt&&!confirm((ta?"今回のコメントを前回の文に":"今回の値を前回の値に")+"置き換えますか？\n\n"+txt))return;
-      inp.value=txt;inp.dispatchEvent(new Event("input"));inp.dispatchEvent(new Event("change"));toast(ta?"前回のコメントを入れました":"前回の値を入れました")},600)});
+      inp.value=txt;inp.dispatchEvent(new Event("input"));inp.dispatchEvent(new Event("change"))},600)});
     el.addEventListener("pointerup",cancel);el.addEventListener("pointerleave",cancel);el.addEventListener("pointercancel",cancel);el.addEventListener("contextmenu",e=>e.preventDefault())});
   v.querySelectorAll("[data-tw]").forEach(inp=>{
     const save=()=>{const no=inp.dataset.tw;const all=[...v.querySelectorAll(`[data-tw="${no}"]`)].map(x=>x.value.trim());while(all.length&&all[all.length-1]==="")all.pop();
@@ -1798,19 +1815,32 @@ function unitTitle(u){
 function iorUsed(name,no){return recsOf(name).some(r=>{const o=(r.trs||{})[no];return o&&!blank(o.leakR)&&!isDashStr(o.leakR)})}
 const iorOpen={};
 function wxName(c){if(c<=1)return "晴";if(c<=48)return "曇";if((c>=71&&c<=77)||c===85||c===86)return "雪";return "雨"}
+/* v2-21f：位置から市町村名を出す（取れなくても天気はそのまま入れる。5秒で見切る） */
+async function placeName(la,lo){
+  try{
+    const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),5000);
+    const r=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la.toFixed(4)}&longitude=${lo.toFixed(4)}&localityLanguage=ja`,{signal:ac.signal});
+    clearTimeout(tm);const j=await r.json();
+    let n=String(j.city||"").trim();
+    if(!n){const ad=((j.localityInfo||{}).administrative||[]).filter(a=>/[市町村区]$/.test(a.name||""));if(ad.length)n=ad[ad.length-1].name}
+    if(!n)n=String(j.locality||"").trim();
+    return n;
+  }catch(e){return ""}
+}
 function getWeather(){
   if(!navigator.geolocation){alert("このブラウザでは位置情報が使えません");return}
   toast("現在地の天気を取得しています…",8000);
   navigator.geolocation.getCurrentPosition(async pos=>{
     try{
       const {latitude:la,longitude:lo}=pos.coords;
+      const place=placeName(la,lo);
       const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=temperature_2m,relative_humidity_2m,weather_code&timezone=Asia%2FTokyo`);
-      const j=await r.json();const c=j.current;
+      const j=await r.json();const c=j.current;const pl=await place;
       cur.rec.v.O=wxName(c.weather_code);cur.rec.v.P=Math.round(c.temperature_2m);cur.rec.v.Q=Math.round(c.relative_humidity_2m)/100;
       persist();const y=window.scrollY;renderInput();window.scrollTo(0,y);
-      toast(`天候 ${cur.rec.v.O}／気温 ${cur.rec.v.P}℃／湿度 ${Math.round(c.relative_humidity_2m)}% を入れました`);
+      toast(`${pl?pl+" 付近の天気：":"天気："}${cur.rec.v.O}／${cur.rec.v.P}℃／湿度${Math.round(c.relative_humidity_2m)}% を入れました`,4000);
     }catch(e){alert("天気を取得できませんでした（電波を確認してください）")}
-  },err=>{alert(err.code===1?"位置情報が許可されていません。Chromeの設定で位置情報を許可してください":"現在地を取得できませんでした")},{timeout:15000,maximumAge:600000});
+  },err=>{alert(err.code===1?"位置情報が許可されていません。Chromeの設定で位置情報を許可してください":"現在地を取得できませんでした")},{enableHighAccuracy:false,timeout:15000,maximumAge:0});
 }
 /* v2-19：温度の欄にコンデンサ・リアクトルの容量を出す */
 const CAP_OF={BE:"c",BF:"l",BH:"c2",BI:"l2",BJ:"c3",BK:"l3"};
@@ -1914,7 +1944,7 @@ function renderInput(){
   runChecks();
   renderRef();
 }
-function orderDialog(name){
+function orderDialog(name,after){
   const ol=orderedUnitList(name);
   const byKey=new Map(ol.units.map(u=>[u.key,u]));const hide=new Set(ol.hide);
   const sh=document.createElement("div");sh.className="sheet";document.body.appendChild(sh);
@@ -1922,12 +1952,11 @@ function orderDialog(name){
     sh.innerHTML=`<div class="pane"><h3>項目の並べ替え：${esc(name)}</h3>
      <p class="note">右の ≡ を押さえたまま上下に動かします。チェックを外した項目は入力画面に出ません。電圧・電流は3つ1組です。</p>
      <div id="oList">${keys.map(k=>{const u=byKey.get(k);return `<div class="orow" data-k="${esc(k)}"><input type="checkbox" data-hk="${esc(k)}" ${hide.has(k)?"":"checked"}><span class="olab">${esc(unitTitle(u))}</span><span class="grip">≡</span></div>`}).join("")}</div>
-     <div class="btncol obar"><button class="pri" id="oOk">決定</button><button id="oReset">最初の並びに戻す</button><button id="oNo">やめる</button></div></div>`;
+     <div class="btncol obar"><button id="oNo">やめる</button><button class="pri" id="oOk">決定</button></div></div>`;
     makeDraggable(sh.querySelector("#oList"),".orow",".grip",sh.querySelector(".pane"),()=>{});
     sh.querySelectorAll("[data-hk]").forEach(b=>b.onchange=()=>{if(b.checked)hide.delete(b.dataset.hk);else hide.add(b.dataset.hk)});
     sh.querySelector("#oNo").onclick=()=>sh.remove();
-    sh.querySelector("#oReset").onclick=()=>{if(confirm("この顧客の並びを最初に戻しますか？")){delete S.orders[name];S.mastersDirty=true;persist();sh.remove();backToField()}};
-    sh.querySelector("#oOk").onclick=()=>{if(!confirm("この並びで決定しますか？"))return;const list=[...sh.querySelectorAll("#oList .orow")].map(r=>r.dataset.k);S.orders[name]={list,hide:[...hide]};S.mastersDirty=true;persist();sh.remove();backToField()};
+    sh.querySelector("#oOk").onclick=()=>{if(!confirm("この並びで決定しますか？"))return;const list=[...sh.querySelectorAll("#oList .orow")].map(r=>r.dataset.k);S.orders[name]={list,hide:[...hide]};S.mastersDirty=true;persist(true);sh.remove();(after||backToField)()};
   };
   draw(ol.units.map(u=>u.key));
 }
@@ -1943,12 +1972,13 @@ function nameMenu(){
   if(screen!=="input"||!cur)return;
   const a=document.activeElement;if(a&&a.blur)a.blur();
   const sh=document.createElement("div");sh.className="sheet";
-  sh.innerHTML=`<div class="pane"><h3>${esc(cur.rec.cust)}</h3><div class="btncol"><button id="nmFee">料金</button><button id="nmOrder">項目の並べ替え</button><button id="nmClose">閉じる</button></div></div>`;
+  sh.innerHTML=`<div class="pane"><h3>${esc(cur.rec.cust)}</h3><div class="btncol"><button id="nmFee">料金</button><button id="nmOrder">項目の並べ替え</button><button id="nmSet">顧客の設定</button><button id="nmClose">閉じる</button></div></div>`;
   document.body.appendChild(sh);
   sh.onclick=e=>{if(e.target===sh)sh.remove()};
   sh.querySelector("#nmClose").onclick=()=>sh.remove();
   sh.querySelector("#nmFee").onclick=()=>{sh.remove();showFee()};
   sh.querySelector("#nmOrder").onclick=()=>{sh.remove();orderDialog(cur.rec.cust)};
+  sh.querySelector("#nmSet").onclick=()=>{sh.remove();custSettings(cur.rec.cust)};
 }
 
 /* ================== 試作4：PDFのファイル名 ================== */
