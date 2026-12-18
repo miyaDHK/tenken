@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>フォルダ保存テスト</title>
+<style>
+body{margin:0;font-family:"Noto Sans JP",sans-serif;font-size:19px;line-height:1.5;background:#f2f4f7;color:#111}
+header{background:#1f3a5f;color:#fff;padding:12px 14px;font-weight:700;font-size:1.05em}
+main{padding:12px}
+.card{background:#fff;border:2px solid #d6dce5;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.card h2{font-size:1em;margin:0 0 6px}
+button{display:block;width:100%;min-height:54px;margin:8px 0;font:inherit;font-weight:700;border-radius:10px;border:2px solid #1f3a5f;background:#fff;color:#1f3a5f}
+button.pri{background:#1f3a5f;color:#fff}
+.ok{color:#1d6b35;font-weight:700}.ng{color:#b42318;font-weight:700}.mid{color:#8a5a00;font-weight:700}
+.note{font-size:.8em;color:#444}
+#log{font-size:.75em;white-space:pre-wrap;background:#111;color:#cfe;padding:10px;border-radius:10px;min-height:80px;word-break:break-all}
+table{border-collapse:collapse;width:100%;font-size:.85em}td{border-bottom:1px solid #e3e7ee;padding:4px 2px}
+</style>
+</head>
+<body>
+<header>フォルダ保存テスト（月次点検アプリ用）</header>
+<main>
+<div class="card"><h2>① このスマホで使えるか</h2><table id="feat"></table></div>
+
+<div class="card"><h2>② フォルダを選んで書き込む</h2>
+ <p class="note">「書類（Documents）」の中に「点検データ」などのフォルダを作って選んでください。<br>※「ダウンロード」そのものや、いちばん上のフォルダは、Androidが選ばせてくれないことがあります。</p>
+ <button class="pri" id="bPick">フォルダを選ぶ</button>
+ <div id="folder" class="note">選んだフォルダ：まだ</div>
+</div>
+
+<div class="card"><h2>③ 前に選んだフォルダに書き込む（いちばん大事）</h2>
+ <div>今の許可：<span id="perm">―</span></div>
+ <p class="note">アプリを閉じて開き直したあと、ここを押してください。「許可しますか」と聞かれたかどうかを見ます。</p>
+ <button class="pri" id="bWrite">書き込む（上書き）</button>
+ <button id="bRead">書いた中身を読む</button>
+</div>
+
+<div class="card"><h2>④ 1つのファイルを選んで上書き（別の方法）</h2>
+ <button id="bSave">ファイルの保存先を選んで書く</button>
+</div>
+
+<div class="card"><h2>記録</h2>
+ <div id="log"></div>
+ <button id="bCopy">記録をコピー（Claudeに貼り付け用）</button>
+ <button id="bReset">選んだフォルダを忘れる</button>
+</div>
+</main>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const FILE="点検データ_テスト.csv";
+const pad=n=>String(n).padStart(2,"0");
+const now=()=>{const d=new Date();return `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
+function log(t,cls){const el=$("#log");el.textContent+=`[${now().slice(11)}] ${t}\n`;el.scrollTop=1e9}
+
+/* 選んだフォルダをスマホの中（IndexedDB）に覚えておく */
+function db(){return new Promise((ok,ng)=>{const r=indexedDB.open("fstest",1);r.onupgradeneeded=()=>r.result.createObjectStore("h");r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)})}
+async function putH(h){const d=await db();return new Promise((ok,ng)=>{const t=d.transaction("h","readwrite");t.objectStore("h").put(h,"dir");t.oncomplete=ok;t.onerror=()=>ng(t.error)})}
+async function getH(){const d=await db();return new Promise((ok)=>{const t=d.transaction("h").objectStore("h").get("dir");t.onsuccess=()=>ok(t.result||null);t.onerror=()=>ok(null)})}
+async function delH(){const d=await db();return new Promise(ok=>{const t=d.transaction("h","readwrite");t.objectStore("h").delete("dir");t.oncomplete=ok})}
+
+/* ① 使えるかどうか */
+const ua=navigator.userAgent;const cv=(ua.match(/Chrome\/(\d+)/)||[])[1]||"?";
+const F=[["Chromeの版",cv],["フォルダを選ぶ（showDirectoryPicker）","showDirectoryPicker" in window],["保存先を選ぶ（showSaveFilePicker）","showSaveFilePicker" in window],["データを消さない設定（persist）",!!(navigator.storage&&navigator.storage.persist)],["ホーム画面のアプリとして開いている",matchMedia("(display-mode: standalone)").matches]];
+$("#feat").innerHTML=F.map(([k,v],i)=>`<tr><td>${k}</td><td class="${i===4?"":v===true?"ok":v===false?"ng":""}">${i===4?(v?"はい":"いいえ（Chromeの画面）"):v===true?"〇 使える":v===false?"✕ 使えない":v}</td></tr>`).join("");
+log(`開いた／Chrome ${cv}／${F.slice(1).map(([k,v])=>k.replace(/（.*）/,"")+":"+(v?"〇":"✕")).join("／")}`);
+
+let dir=null;
+async function showPerm(){
+  if(!dir){$("#perm").innerHTML=`<span class="mid">フォルダをまだ選んでいません</span>`;return}
+  try{const p=await dir.queryPermission({mode:"readwrite"});
+    $("#perm").innerHTML=p==="granted"?`<span class="ok">〇 許可あり（聞かれずに書ける）</span>`:`<span class="mid">△ 書くときに聞かれる（${p}）</span>`;
+    log(`覚えていたフォルダ「${dir.name}」の許可：${p}`);
+  }catch(e){$("#perm").innerHTML=`<span class="ng">✕ ${e.message}</span>`;log("許可を調べられない："+e.message)}
+  $("#folder").textContent="選んだフォルダ："+dir.name;
+}
+async function ensurePerm(){
+  let p=await dir.queryPermission({mode:"readwrite"});
+  if(p!=="granted"){log("許可を求めます…");p=await dir.requestPermission({mode:"readwrite"});log("許可の返事："+p)}
+  return p==="granted";
+}
+async function writeTo(d){
+  const fh=await d.getFileHandle(FILE,{create:true});
+  const w=await fh.createWritable();
+  const body="\ufeff書いた日時,メモ\r\n"+now()+",フォルダ保存のテストです\r\n";
+  await w.write(body);await w.close();
+  log(`「${d.name}/${FILE}」に上書きしました ✔`);
+  alert("書き込めました ✔\n"+d.name+"/"+FILE);
+}
+
+$("#bPick").onclick=async()=>{
+  if(!("showDirectoryPicker" in window)){alert("このスマホのChromeでは、フォルダを選ぶ機能が使えません");log("showDirectoryPicker なし");return}
+  try{dir=await showDirectoryPicker({mode:"readwrite",id:"tenken"});await putH(dir);log(`フォルダ「${dir.name}」を選んだ`);await showPerm();
+    if(await ensurePerm())await writeTo(dir)}
+  catch(e){log("フォルダを選べない："+e.name+" "+e.message);if(e.name!=="AbortError")alert("できませんでした："+e.message)}
+};
+$("#bWrite").onclick=async()=>{
+  if(!dir){alert("先に②でフォルダを選んでください");return}
+  try{if(!(await ensurePerm())){alert("許可されませんでした");return}await writeTo(dir);showPerm()}
+  catch(e){log("書けない："+e.name+" "+e.message);alert("書けませんでした："+e.message)}
+};
+$("#bRead").onclick=async()=>{
+  if(!dir){alert("先に②でフォルダを選んでください");return}
+  try{if(!(await ensurePerm()))return;const fh=await dir.getFileHandle(FILE);const t=await (await fh.getFile()).text();log("読んだ中身："+t.replace(/^\ufeff/,"").replace(/\r?\n/g," ⏎ "));alert(t.replace(/^\ufeff/,""))}
+  catch(e){log("読めない："+e.name+" "+e.message);alert("読めませんでした："+e.message)}
+};
+$("#bSave").onclick=async()=>{
+  if(!("showSaveFilePicker" in window)){alert("このスマホのChromeでは使えません");log("showSaveFilePicker なし");return}
+  try{const fh=await showSaveFilePicker({suggestedName:FILE,types:[{description:"CSV",accept:{"text/csv":[".csv"]}}]});
+    const w=await fh.createWritable();await w.write("\ufeff書いた日時\r\n"+now()+"\r\n");await w.close();log(`保存先を選んで「${fh.name}」に書いた ✔`);alert("書き込めました ✔")}
+  catch(e){log("保存先を選んで書けない："+e.name+" "+e.message);if(e.name!=="AbortError")alert("できませんでした："+e.message)}
+};
+$("#bCopy").onclick=async()=>{const t="フォルダ保存テストの記録\n"+navigator.userAgent+"\n"+$("#log").textContent;
+  try{await navigator.clipboard.writeText(t);alert("コピーしました。Claudeに貼り付けてください")}catch(e){prompt("下の文字をコピーしてください",t)}};
+$("#bReset").onclick=async()=>{await delH();dir=null;showPerm();log("選んだフォルダを忘れた")};
+
+(async()=>{try{dir=await getH()}catch(e){log("覚えたフォルダを読めない："+e.message)}
+  if(dir)log(`前に選んだフォルダ「${dir.name}」を覚えています`);showPerm()})();
+</script>
+</body>
+</html>

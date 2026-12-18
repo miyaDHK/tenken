@@ -73,11 +73,12 @@ label.chk{display:flex;gap:10px;align-items:center;margin:6px 0}label.chk input{
 <div class="foot hidden" id="foot"></div>
 <script>
 "use strict";
-const APP_VER="v1-6";
+const APP_VER="v1-7";
 /* v1-5：CSVの開く・書き出しをなくし、点検アプリと直接受け渡す
    点検アプリの「顧客マスタ編集を開く」→ kme_in で今の顧客マスタが入る
    「点検アプリへ反映して戻る」→ kme_out に入れて点検アプリへ（向こうで「反映する前の確認」）
-   kme_dirty：まだ反映していない変更の件数（点検アプリが見て、反映忘れを止める） */
+   kme_dirty：まだ反映していない変更の件数（点検アプリが見て、反映忘れを止める）
+   v1-7：VCTの見出し（温度を書くかどうか）／頻度に3か月の3つのボタン（隔月はなくす）／「捺印欄に斜線」の列 */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const blank=v=>v==null||String(v).trim()==="";
@@ -135,6 +136,7 @@ function changes(){
   const ids=new Set(M.rows.map(idOf));const del=Object.entries(M.orig).filter(([id])=>!ids.has(id)).map(([,o])=>o["事業所名"]);
   return {chg,add,del,n:chg.length+add.length+del.length};
 }
+function freqLabel(f){f=String(f??"").normalize("NFKC").trim();return {"3-1":"3か月(1・4・7・10月)","3-2":"3か月(2・5・8・11月)","3-3":"3か月(3・6・9・12月)","3":"3か月(前回から)","隔":"隔月"}[f]||f}
 const isOff=r=>{const st=String(g(r,"状態")).trim();return st!==""&&st!=="契約中"};
 
 /* ===== 点検アプリとの受け渡し ===== */
@@ -224,7 +226,7 @@ function renderList(){
   else if(tab==="act")rs=rs.filter(r=>!isOff(r));
   else if(tab==="chg")rs=rs.filter(r=>isChanged(r));
   $("#list").innerHTML=rs.length?rs.map(r=>{const c=isChanged(r);const off=isOff(r);
-    return `<div class="cust ${off?"off":""}" data-id="${esc(idOf(r))}"><div class="l"><div class="nm">${esc(nameOf(r)||"（名前なし）")}</div><div class="meta">${esc(idOf(r))}　頻度 ${esc(g(r,"頻度")||"―")}　TR ${trCount(r)}台</div></div>
+    return `<div class="cust ${off?"off":""}" data-id="${esc(idOf(r))}"><div class="l"><div class="nm">${esc(nameOf(r)||"（名前なし）")}</div><div class="meta">${esc(idOf(r))}　頻度 ${esc(freqLabel(g(r,"頻度"))||"―")}　TR ${trCount(r)}台</div></div>
      ${c==="new"?`<span class="badge b-new">新規</span>`:c?`<span class="badge b-chg">変更</span>`:""}${off?`<span class="badge b-off">${esc(g(r,"状態"))}</span>`:""}</div>`}).join(""):`<p class="note">該当する顧客がありません。</p>`;
   document.querySelectorAll(".cust").forEach(el=>el.onclick=()=>openEdit(el.dataset.id));
 }
@@ -240,7 +242,7 @@ const SECS=[
  {t:"基本",f:[
   {c:"事業所名",type:"text"},
   {c:"状態",type:"opts",opts:[["","契約中"],["解約","解約"],["別管理","別管理"]],norm:v=>String(v).trim()==="契約中"?"":String(v).trim(),note:"解約・別管理は点検アプリの「今月の点検先」に出ません"},
-  {c:"頻度",type:"opts",opts:[["毎","毎月"],["奇","奇数月"],["偶","偶数月"],["隔","隔月"],["3","3か月"],["","なし"]],norm:v=>String(v).normalize("NFKC").trim()},
+  {c:"頻度",type:"opts",opts:[["毎","毎月"],["奇","奇数月"],["偶","偶数月"],["3-1","3か月（1・4・7・10月）"],["3-2","3か月（2・5・8・11月）"],["3-3","3か月（3・6・9・12月）"],["","なし"]],norm:v=>String(v).normalize("NFKC").trim(),note:"「隔月」「3か月（前回から）」のお客様は、3か月の3つのどれかに決め直してください"},
   {c:"検針日",type:"num",unit:"日",ph:"例 15（なければ空欄）"},
   {c:"契約電力",type:"num",unit:"kW",dash:1},
   {c:"計器乗率",type:"num",unit:"倍",ph:"普通は 10"},
@@ -248,7 +250,7 @@ const SECS=[
  {t:"設備の有無",f:[
   {c:"PAS",label:"区分開閉器（PAS）",type:"yn"},
   {c:"避雷器",type:"yn"},
-  {c:"VCT",label:"計器用変成器（VCT）",type:"yn"},
+  {c:"VCT",label:"VCTの温度",type:"yn",yn:[["○","書く（キュービクル内）"],["×","書かない（電柱上）"]],note:"温度の入力欄を出すかどうかだけです（用紙の点検結果「計器用変成器」は、どちらでも〇）"},
   {c:"絶監",label:"絶縁監視装置",type:"yn"},
   {c:"PCB",type:"opts",opts:[["○","有"],["×","無"],["","不明"]],norm:PRES},
   {c:"発電機",type:"opts",opts:[["","なし"],["常用","常用"],["非常用","非常用"]],norm:v=>String(v).trim()},
@@ -266,6 +268,7 @@ const SECS=[
   {c:"記事欄固定文",label:"記事欄の2行目",type:"area",note:"差し込み文字：{C1温度}{C2温度}{C3温度}{L1温度}{L2温度}{L3温度}{C1L1}{C2L2}{発報}{電波}{電圧}"},
   {c:"備考1",type:"area"},
   {c:"備考2",type:"area"},
+  {c:"捺印欄に斜線",label:"用紙の捺印欄に斜線を入れる",type:"chk",note:"納谷橋の第２キュービクルのように、捺印しない用紙に使います"},
   {c:"PDFファイル名",type:"text",ph:"空欄なら「事業所名＋日付6桁」",note:"{mm}＝月2桁、{yymmdd}＝日付6桁、{事業所名} が使えます"},
  ]},
  {t:"料金の単価（空欄なら設定の標準）",f:[
@@ -294,10 +297,10 @@ function fieldHTML(def,col,val,orig){
   const note=def.note?`<div class="note">${esc(def.note)}</div>`:"";
   let inner="";
   if(def.type==="opts"||def.type==="yn"){
-    const opts=def.type==="yn"?[["○","有"],["×","無"]]:def.opts;
+    const opts=def.type==="yn"?(def.yn||[["○","有"],["×","無"]]):def.opts;
     const cur=def.type==="yn"?PRES(val):(def.norm?def.norm(val):String(val));
     inner=`<div class="opts">${opts.map(([k,l])=>`<button type="button" data-set="${esc(col)}" data-k="${esc(k)}" class="${cur===k?"on":""}">${esc(l)}</button>`).join("")}</div>`;
-    if(def.type==="yn"&&blank(val))inner+=`<div class="info">未設定です（点検アプリでは「有」扱い）</div>`;
+    if(def.type==="yn"&&blank(val))inner+=`<div class="info">未設定です（点検アプリでは「${esc(opts[0][1])}」扱い）</div>`;
     if(def.type==="opts"&&!opts.some(([k])=>k===cur))inner+=`<div class="info">今の値：${esc(val)}（ボタンを押すと置き換わります）</div>`;
   }else if(def.type==="chk"){
     inner=`<label class="chk"><input type="checkbox" data-chk="${esc(col)}" ${blank(val)?"":"checked"}>する</label>`;
