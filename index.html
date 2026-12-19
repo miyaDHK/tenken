@@ -26,6 +26,8 @@ button.save{background:var(--warn);color:#fff;border-color:var(--warn)}
 /* v2-21：バックアップ待ちの帯は黄色（前の日の分が残っているときだけ赤） */
 .ubanner.yel{background:#fde047;border-color:#ca8a04;color:#000}
 /* v2-21：「保存しました」 */
+.foot2{display:flex;gap:10px}.foot2 button{flex:1}
+button.restore{width:100%;margin-bottom:10px;border-style:dashed;font-size:.85em;min-height:46px}
 .savedpop{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
 .savedpop div{background:#fff;color:var(--ok);border:4px solid var(--ok);border-radius:18px;padding:28px 36px;font-size:1.6em;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.3)}
 /* v2-21：上の帯のお客様の名前 */
@@ -217,7 +219,7 @@ details.hist{margin:6px 0 10px;background:#fff;border:1px solid var(--line);bord
 .genrow .gv{margin:0 .15em 0 .2em}.genrow .gg{display:inline-block;width:.7em}
 .fsheet2{font-family:"Noto Sans JP",sans-serif;color:#000}
 .fsheet2 table{border-collapse:collapse;width:100%;font-size:9pt}
-.fsheet2 td,.fsheet2 th{border:0.6pt solid #000;padding:2pt 3pt;text-align:center;font-weight:400}
+.fsheet2 td,.fsheet2 th{border:0.6pt solid #000;padding:2pt 3pt;text-align:center;font-weight:800}
 @media print{#printRoot .fpage{page-break-after:always}#printRoot .fpage:last-child{page-break-after:auto}}
 </style>
 </head>
@@ -234,7 +236,7 @@ details.hist{margin:6px 0 10px;background:#fff;border:1px solid var(--line);bord
 /* ================== 小さな道具 ================== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const APP_VER="v2-22";
+const APP_VER="v2-23";
 const DASH="―";
 const isDashStr=v=>typeof v==="string"&&/^[\s]*[-－ー―‐ｰ−]+[\s]*$/.test(v);
 function normDash(v){return isDashStr(v)?DASH:v}
@@ -313,6 +315,10 @@ function persist(now){clearTimeout(saveTimer);const go=()=>DB.set("state",S).cat
 /* ================== 項目の定義 ================== */
 // k=入力.2 の列。h=点検データ.xlsx の見出し
 const RES_OPTS=["〇","△","×","―"];
+/* v2-23：結果文のボタン（選び肢）。「定型文の編集」で直す・増やす。「書かない」はいつもいちばん最後 */
+const RES_DEFAULT=["異常ありませんでした。","下記以外、異常ありませんでした。"];
+function resChoices(){const a=(S.resOpts||[]).map(x=>String(x).trim()).filter(x=>x&&x!=="書かない");return a.length?a:RES_DEFAULT.slice()}
+function resOpts(){return [...resChoices(),"書かない"]}
 const GROUPS=[
  {id:"basic",title:"基本",fields:[
   {k:"C",label:"点検日",type:"date",h:"点検日"},
@@ -471,7 +477,7 @@ function fitTitle(){const sp=$("#title .cname");if(!sp)return;sp.style.fontSize=
 function setBar(title,back,fee,isCust,opt){opt=opt||{};$("#backBtn").textContent=opt.backLabel||"←";$("#setBtn").classList.toggle("hidden",!!opt.noSet);
   {const ab=$("#actBtn");if(opt.act){ab.textContent=opt.act[0];ab.onclick=opt.act[1];ab.classList.remove("hidden")}else{ab.classList.add("hidden");ab.onclick=null}}const t=$("#title");if(isCust){t.innerHTML="";const sp=document.createElement("span");sp.className="cname";sp.textContent=title;if(opt.menu){sp.classList.add("menu");const dd=document.createElement("span");dd.className="dd";dd.textContent="▼";sp.appendChild(dd);sp.onclick=opt.menu}t.appendChild(sp)}else t.textContent=title;$("#backBtn").classList.toggle("hidden",!back);$("#feeBtn").classList.toggle("hidden",!fee);requestAnimationFrame(()=>{fitTitle();document.documentElement.style.setProperty("--barH",$("#bar").offsetHeight+"px")})}
 $("#feeBtn").onclick=()=>showFee();
-$("#backBtn").onclick=()=>{if(screen==="confirm")backToInput(cur.rec.cust);else if(isEditing())cancelEdit();else goHome()};
+$("#backBtn").onclick=()=>{if(screen==="confirm")backToInput(cur.rec.cust);else if(isEditing())cancelEdit();else if(screen==="view"&&$("#vBack"))$("#vBack").click();else goHome()};
 $("#setBtn").onclick=()=>showSettings();
 function setFoot(html){const f=$("#foot");if(!html){f.classList.add("hidden");f.innerHTML="";return}f.innerHTML=html;f.classList.remove("hidden")}
 
@@ -499,6 +505,7 @@ function goHome(){
   const msg=[unsaved?`点検記録 ${unsaved}件`:"",S.mastersDirty?"顧客マスタの変更":""].filter(Boolean).join("／");
   const old=unsavedOld();
   v.innerHTML=`${msg?`<div class="ubanner${old?"":" yel"}">${old?"⚠ 前の日の点検をバックアップしていません！":"バックアップしていない変更があります"}<div style="font-weight:400;font-size:.85em">（${msg}）</div><button class="${old?"save":"pri"}" id="saveAll">OneDriveにバックアップ（CSV 3つ）</button><button id="markSaved">バックアップ確認完了</button></div>`:""}
+   ${canRestore()?restoreBtnHTML():""}
    <input class="search" id="q" placeholder="顧客名で検索（例：らんぷ）" autocomplete="off">
    <div class="tabs"><button id="tMonth" style="white-space:nowrap">${now.getMonth()+1}月分</button><button id="tNext" style="white-space:nowrap">${(now.getMonth()+1)%12+1}月分</button><button id="tAll">全顧客</button></div>
    ${(S.history||[]).filter(n=>cust(n)).length?`<details class="hist"><summary>履歴（最近開いたお客様）</summary>${S.history.filter(n=>cust(n)).map(n=>`<div class="hitem" data-n="${esc(n)}">${esc(n)}</div>`).join("")}</details>`:""}
@@ -511,6 +518,7 @@ function goHome(){
   $("#tMonth").onclick=()=>{tab="month";goHome()};$("#tAll").onclick=()=>{tab="all";goHome()};
   if(msg){$("#saveAll").onclick=()=>shareCsv();$("#markSaved").onclick=()=>{if(confirm("OneDriveにバックアップできましたか？\n「OK」で未保存の印を消します。\n（できていないのに消すと、記録がOneDriveに残りません）"))markAllSaved()}}
   const q=$("#q");q.oninput=()=>renderList(q.value);renderList("");
+  {const rb=$("#rDrop");if(rb)rb.onclick=restoreDrop}
 }
 function renderList(q){
   const nq=normKey(q);
@@ -538,23 +546,23 @@ function custMenu(name){
   const d0=S.drafts[name];const d=d0&&!d0.editOf?d0:null;
   const sh=document.createElement("div");sh.className="sheet";
   sh.innerHTML=`<div class="pane"><h3>${esc(name)}</h3><div class="btncol">
-   ${d?(()=>{const sd=draftStart(d);const old=monthIdx(sd)!==monthIdx(today());return `<button class="pri" id="mStart">入力の続きから<span style="${old?"color:#ffd0cc;":""}font-size:.85em">（${esc(md(sd))}に開始${old?"・先月以前":""}）</span></button>${old?`<p class="msg warn" style="margin:0">先月以前に始めた入力途中です。点検日を確かめてください</p>`:""}<button class="dangerbtn" id="mDrop">入力途中を捨てる</button>`})():`<button class="pri" id="mStart">点検を始める</button>`}
+   ${d?(()=>{const sd=draftStart(d);const old=monthIdx(sd)!==monthIdx(today());return `<button class="pri" id="mStart">入力の続きから<span style="${old?"color:#ffd0cc;":""}font-size:.85em">（${esc(md(sd))}に開始${old?"・先月以前":""}）</span></button>${old?`<p class="msg warn" style="margin:0">先月以前に始めた入力途中です。点検日を確かめてください</p>`:""}<button class="dangerbtn" id="mDrop">入力途中を捨てる</button>`})():`<button class="pri" id="mStart">点検を始める</button>${canRestore(name)?restoreBtnHTML():""}`}
    <button id="mSet">顧客の設定（頻度・解約など）</button>
    </div><h3 style="margin-top:16px">過去の記録（用紙の再発行・修正）</h3>
-   ${rs.map(r=>`<div class="item ritem"><span class="rgo" data-id="${esc(r.id)}">${esc(ymdJ(r.v.C))} ${esc(r.v.D||"")} ${r.v.TM?`<b style='white-space:nowrap'>${esc(tmLabel(r.v))}</b> `:""}${r.saved?"":"<b style='color:var(--warn);white-space:nowrap'>B/U未</b>"}</span>${!r.saved&&r._orig?`<button class="sm" data-undo="${esc(r.id)}">直しを取り消す</button>`:""}</div>`).join("")||"<p class='note'>まだありません</p>"}
+   ${rs.map(r=>`<div class="item ritem"><span class="rgo" data-id="${esc(r.id)}">${esc(ymdJ(r.v.C))} ${esc(r.v.D||"")} ${r.v.TM?`<b style='white-space:nowrap'>${esc(tmLabel(r.v))}</b> `:""}${verTag(r)?`<b style='white-space:nowrap'>${verTag(r)}</b> `:""}${r.saved?"":"<b style='color:var(--warn);white-space:nowrap'>B/U未</b>"}</span></div>`).join("")||"<p class='note'>まだありません</p>"}
    <button style="width:100%;margin-top:8px" id="mClose">閉じる</button></div>`;
   document.body.appendChild(sh);
   sh.onclick=e=>{if(e.target===sh)sh.remove()};
   sh.querySelector("#mClose").onclick=()=>sh.remove();
-  sh.querySelector("#mStart").onclick=()=>{sh.remove();if(d0&&d0.editOf){delete S.drafts[name];persist(true)}
+  {const rb=sh.querySelector("#rDrop");if(rb)rb.onclick=restoreDrop}
+  sh.querySelector("#mStart").onclick=()=>{sh.remove();if(d0&&d0.editOf){dropDraft(name);persist(true)}
     /* v2-21g：点検月ではない月に始めるときだけ、来月分の前倒しかを聞く */
     const c=cust(name),mi=nowMi();
     if(!d&&c&&normFreq(c.freq)!=="毎"&&!dueAt(c,mi)&&dueAt(c,mi+1)&&statusOf(c,mi+1)!=="done"){askEarly(name,mi);return}
     openInput(name,true)};
   sh.querySelector("#mSet").onclick=()=>{sh.remove();custSettings(name)};
-  if(d)sh.querySelector("#mDrop").onclick=()=>{if(!confirm("入力途中の内容を捨てますか？\n（保存した記録はそのまま残ります）"))return;delete S.drafts[name];persist(true);sh.remove();toast("入力途中を捨てました");if(screen==="home")renderList($("#q")?$("#q").value:"");custMenu(name)};
+  if(d)sh.querySelector("#mDrop").onclick=()=>{if(!confirm("入力途中の内容を捨てますか？\n（すぐなら「元に戻す」で戻せます）"))return;dropDraft(name);persist(true);sh.remove();toast("入力途中を捨てました");if(screen==="home")renderList($("#q")?$("#q").value:"");custMenu(name)};
   sh.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=S.records.find(x=>x.id===b.dataset.del);if(!r)return;if(!confirm(`${ymdJ(r.v.C)} の未保存の記録を削除しますか？\n（元には戻せません）`))return;S.records=S.records.filter(x=>x!==r);persist(true);sh.remove();toast("削除しました");custMenu(name)});
-  sh.querySelectorAll("[data-undo]").forEach(b=>b.onclick=e=>{e.stopPropagation();const i=S.records.findIndex(x=>x.id===b.dataset.undo);if(i<0)return;const r=S.records[i];if(!confirm(`${ymdJ(r.v.C)} の直しを取り消して、直す前（保存済み）の内容に戻しますか？`))return;S.records[i]={...r._orig,saved:true};persist(true);sh.remove();toast("直す前の内容に戻しました");custMenu(name)});
   sh.querySelectorAll(".rgo").forEach(el=>el.onclick=()=>{sh.remove();const r=S.records.find(x=>x.id===el.dataset.id);if(r)openView(r)});
 }
 function askEarly(name,mi){
@@ -570,22 +578,29 @@ function askEarly(name,mi){
 /* 過去の記録：見るだけの画面（v2-10） */
 function editRecord(r){
   const name=r.cust;const d=S.drafts[name];
-  if(d&&d.editOf!==r.id&&!confirm("この顧客には入力途中の内容があります。\n捨てて、この記録を直しますか？"))return;
+  if(d&&d.editOf!==r.id){if(!confirm("この顧客には入力途中の内容があります。\n捨てて、この記録を直しますか？\n（すぐなら「元に戻す」で戻せます）"))return;dropDraft(name)}
   S.drafts[name]=JSON.parse(JSON.stringify(r));S.drafts[name].editOf=r.id;persist();openInput(name,true);
 }
-function openView(rec){
+function openView(rec,isOld){
   screen="view";cur=null;
   setBar(rec.cust,true,false,true);
-  setFoot(`<button id="vBack">顧客一覧へ</button><button class="pri" id="vEdit">直す</button>`);
-  $("#vBack").onclick=goHome;$("#vEdit").onclick=()=>editRecord(rec);
-  $("#view").innerHTML=`<div class="card"><h2>${esc(ymdJ(rec.v.C,true))} ${esc(rec.v.D||"")} の記録${rec.v.TM?`<br><span style="font-size:.85em">${esc(tmLabel(rec.v))}</span>`:""}</h2>
-   <p class="note">見るだけの画面です（入力途中にはなりません）。内容を変えるときは下の「直す」を押してください。${rec.saved?"":"<br><b style='color:var(--warn)'>この記録はまだOneDriveにバックアップされていません。</b>"}</p>
+  const latest=isOld?S.records.find(x=>x.id===rec.id):null;
+  if(isOld)setFoot(`<button id="vBack">${latest?"いちばん新しい版へ":"顧客一覧へ"}</button>`);
+  else setFoot(`<button id="vBack">顧客一覧へ</button><button class="pri" id="vEdit">直す</button>`);
+  $("#vBack").onclick=()=>{if(latest)openView(latest);else goHome()};if(!isOld)$("#vEdit").onclick=()=>editRecord(rec);
+  const olds=isOld?[]:oldVersOf(rec.id);
+  $("#view").innerHTML=`<div class="card"><h2>${esc(ymdJ(rec.v.C,true))} ${esc(rec.v.D||"")} の記録${verTag(rec)?` <span style="white-space:nowrap">${verTag(rec)}</span>`:""}${rec.v.TM?`<br><span style="font-size:.85em">${esc(tmLabel(rec.v))}</span>`:""}</h2>
+   ${isOld?`<p class="msg warn" style="margin:0 0 8px">前の版です（直す前の内容）。見る・PDFだけで、直せません。</p>`:`<p class="note">見るだけの画面です（入力途中にはなりません）。内容を変えるときは下の「直す」を押してください。直して保存すると、この内容は前の版として残ります。${rec.saved?"":"<br><b style='color:var(--warn)'>この記録はまだOneDriveにバックアップされていません。</b>"}</p>`}
    <div class="btncol"><button class="pri big" id="vPrint">PDF</button></div>
-   <p class="note">ファイル名は「${esc(pdfBaseName(rec))}」が入ります。</p></div>
+   <p class="note">ファイル名は「${esc(pdfBaseName(rec))}」が入ります。</p>
+   ${olds.length?`<p class="note" style="margin-top:10px">前の版：${olds.map(o=>`<a href="#" data-ov="${verOf(o)}">v${verOf(o)}（${esc(verTime(o))}）</a>`).join("　")}</p>`:""}</div>
    <div class="card"><h2>用紙</h2><div class="preview" id="pv"></div></div>`;
   $("#vPrint").onclick=()=>printForm(rec);
+  $("#view").querySelectorAll("[data-ov]").forEach(a=>a.onclick=e=>{e.preventDefault();const o=olds.find(x=>String(verOf(x))===a.dataset.ov);if(o)openView(o,true)});
   showPreview(rec);window.scrollTo(0,0);
 }
+/* v2-23：その版を保存した日時（表示用） */
+function verTime(r){const d=r&&r.u?new Date(r.u):null;if(d&&!isNaN(d))return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;return md(r.v.C)+" "+(r.v.D||"")}
 
 const EQUIP=[["pas","区分開閉器"],["arr","避雷器"],["vct","VCTの温度","vct"],["zk","絶縁監視装置"],["c","高圧コンデンサ（容量）","cap"],["l","高圧リアクトル（容量）","cap"]];
 function custSettings(name){
@@ -594,7 +609,7 @@ function custSettings(name){
   const sh=document.createElement("div");sh.className="sheet";
   const opt=(id,list,val)=>`<div class="opts" id="${id}">${list.map(([k,l])=>`<button data-k="${esc(k)}" class="${String(val)===k?"on":""}">${esc(l)}</button>`).join("")}</div>`;
   sh.innerHTML=`<div class="pane"><h3>${esc(name)}：顧客の設定</h3>
-   <button id="cfOrd" style="width:100%">項目の並べ替え</button>
+   <div class="foot2"><button id="cfOrd">項目の並べ替え</button><button id="cfFee">料金</button></div>
    <p class="note" style="margin-top:4px">並べ替えは、並べ替えの画面の「決定」で決まります（下の「決定」「やめる」とは別です）。</p>
    <p class="note" style="margin-top:14px">頻度</p>${opt("cfF",[["毎","毎月"],["奇","奇数月"],["偶","偶数月"],["3-1","3か月（1・4・7・10月）"],["3-2","3か月（2・5・8・11月）"],["3-3","3か月（3・6・9・12月）"]],normFreq(freq))}${["3","隔"].includes(normFreq(freq))?`<p class="note" style="color:var(--warn)">今は「${esc(freqLabel(freq))}」です。上のボタンで決め直してください</p>`:""}
    <p class="note" style="margin-top:14px">状態（解約・別管理は「今月の点検先」に出ません）</p>${opt("cfS",[["契約中","契約中"],["解約","解約"],["別管理","別管理"]],status)}
@@ -617,6 +632,7 @@ function custSettings(name){
   const wire={};sh.querySelectorAll("[data-wire]").forEach(box=>box.querySelectorAll("button").forEach(b=>b.onclick=()=>{wire[box.dataset.wire]=b.dataset.k;box.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))}));
   const eq={};sh.querySelectorAll("[data-eqo]").forEach(box=>box.querySelectorAll("button").forEach(b=>b.onclick=()=>{eq[box.dataset.eqo]=b.dataset.k;box.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))}));
   sh.querySelector("#cfNo").onclick=()=>sh.remove();
+  sh.querySelector("#cfFee").onclick=()=>showFee(name);  // v2-23：顧客の設定から料金へ（設定の画面は開いたまま）
   /* v2-21f：点検の前に並べ替えだけしておける（入力途中は作らない） */
   sh.querySelector("#cfOrd").onclick=()=>orderDialog(name,()=>{if(screen==="input"&&cur&&cur.rec.cust===name)backToField();else if(screen==="home")renderHomeKeep()});
   sh.querySelector("#cfOk").onclick=()=>{if(!confirm("顧客の設定を上書きします。よろしいですか？"))return;
@@ -627,11 +643,16 @@ function custSettings(name){
     c.gen=genV==="なし"?"":genV;c.kiji=sh.querySelector("#cfK").value.trim();c.note1=sh.querySelector("#cfN1").value.trim();c.note2=sh.querySelector("#cfN2").value.trim();if(d&&c.gen)d.v.CC=c.gen;
     c.freq=freq;c.status=status==="契約中"?"":status;c.trVoltShared=sh.querySelector("#cfV").checked?"1":"";c.pdfName=sh.querySelector("#cfP").value.trim();S.mastersDirty=true;persist(true);sh.remove();if(screen==="input")backToField();else goHome()};
 }
+/* v2-23：入力途中を捨てるときは、最後の1つだけ取っておく（「元に戻す」で戻せる。次に捨てると入れ替わる） */
+function dropDraft(name){const d=S.drafts[name];if(d)S.lastDrop={name,d:JSON.parse(JSON.stringify(d)),at:new Date().toISOString()};delete S.drafts[name]}
+function canRestore(name){const L=S.lastDrop;return !!(L&&L.d&&cust(L.name)&&!S.drafts[L.name]&&(!name||L.name===name))}
+function restoreDrop(){const L=S.lastDrop;if(!canRestore())return;S.drafts[L.name]=L.d;S.lastDrop=null;persist(true);document.querySelectorAll(".sheet").forEach(x=>x.remove());toast("入力途中を元に戻しました");openInput(L.name,true)}
+function restoreBtnHTML(){const L=S.lastDrop;return `<button id="rDrop" class="restore">↩ さっき捨てた「${esc(L.name)}」の${L.d.editOf?"直しかけ":"入力途中"}を元に戻す</button>`}
 /* ---------- 新しい下書き ---------- */
 function newDraft(name){
   const c=cust(name);const t=today();
   const prev=lastRec(name);
-  const rec={id:"",cust:name,started:t,v:{C:t,D:nowTime(),RES:"異常ありませんでした。",CC:(c&&["常用","非常用"].includes(String(c.gen||"").trim()))?String(c.gen).trim():(prev&&prev.v.CC?prev.v.CC:"なし")},trs:{},extra:{},saved:false};
+  const rec={id:"",cust:name,started:t,v:{C:t,D:nowTime(),RES:resChoices()[0],CC:(c&&["常用","非常用"].includes(String(c.gen||"").trim()))?String(c.gen).trim():(prev&&prev.v.CC?prev.v.CC:"なし")},trs:{},extra:{},saved:false};
   // 検針日：マスタの検針日（日）を今月に当てはめる
   const kd=num(c&&c.kday);
   if(kd&&kd>=1&&kd<=31){const d=new Date();const day=Math.min(kd,28);let y=d.getFullYear(),m=d.getMonth()+1;if(kd>d.getDate()){m--;if(m<1){m=12;y--}}rec.v.E=y+"-"+pad(m)+"-"+pad(kd>28?Math.min(kd,new Date(y,m,0).getDate()):day)}
@@ -654,7 +675,7 @@ function isEditing(){return screen==="input"&&cur&&cur.rec&&!!cur.rec.editOf}
 function cancelEdit(){
   if(!cur||!cur.rec||!cur.rec.editOf){goHome();return}
   if(!confirm("直した内容を捨てて戻りますか？\n（保存したときの内容はそのまま残ります）"))return;
-  const name=cur.rec.cust,id=cur.rec.editOf;delete S.drafts[name];persist(true);
+  const name=cur.rec.cust,id=cur.rec.editOf;dropDraft(name);persist(true);
   const r=S.records.find(x=>x.id===id);if(r)openView(r);else goHome();
 }
 function openInput(name,keepScroll,restore){
@@ -848,28 +869,35 @@ function tplText(t){return String(t).replace(/\{号\}/g,String(S.settings.kyoiku
 function pickTemplate(fld){
   const sh=document.createElement("div");sh.className="sheet";
   const list=S.templates.length?S.templates:["■年次点検報告書 提出"];
-  sh.innerHTML=`<div class="pane"><h3>定型文を選ぶ</h3>${list.map((t,i)=>`<div class="item" data-i="${i}">${esc(tplText(t))}</div>`).join("")}<div class="btncol" style="margin-top:8px"><button id="tEdit">定型文を編集する（保安教育資料の号など）</button><button id="tClose">閉じる</button></div></div>`;
+  sh.innerHTML=`<div class="pane"><h3>定型文を選ぶ</h3>${list.map((t,i)=>`<div class="item" data-i="${i}">${esc(tplText(t))}</div>`).join("")}<div class="btncol" style="margin-top:8px"><button id="tEdit">定型文・結果文を編集する（保安教育資料の号など）</button><button id="tClose">閉じる</button></div></div>`;
   document.body.appendChild(sh);
   sh.onclick=e=>{if(e.target===sh)sh.remove()};sh.querySelector("#tClose").onclick=()=>sh.remove();
   sh.querySelector("#tEdit").onclick=()=>{sh.remove();editTemplates(()=>pickTemplate(fld))};
   sh.querySelectorAll(".item").forEach(el=>el.onclick=()=>{const ta=fld.querySelector("textarea");ta.value=tplText(list[el.dataset.i]);setById(fld.dataset.fid,ta.value);runChecks(fld);sh.remove()});
 }
 function editTemplates(after){
-  let list=S.templates.slice();let no=String(S.settings.kyoikuNo??"");
+  let list=S.templates.slice();let no=String(S.settings.kyoikuNo??"");let rl=resChoices();
   const sh=document.createElement("div");sh.className="sheet";document.body.appendChild(sh);
   const draw=()=>{
-    sh.innerHTML=`<div class="pane"><h3>定型文の編集</h3>
+    sh.innerHTML=`<div class="pane"><h3>定型文・結果文の編集</h3>
      <div class="kv"><span>保安教育資料の号（半年ごと）</span><input id="eNo" inputmode="numeric" value="${esc(no)}" style="width:5em"></div>
      <p class="note">定型文の中の <b>{号}</b> に、この番号が入ります（例：■第{号}号保安教育資料配布）。右の ≡ を押さえたまま動かすと並べ替えできます。</p>
      <div id="eList">${list.map((t,i)=>`<div class="orow trow" data-i="${i}"><textarea rows="2" data-e="${i}">${esc(t)}</textarea><button class="sm" data-del="${i}">削除</button><span class="grip">≡</span></div>`).join("")}</div>
      <button id="eAdd" style="width:100%;margin-top:6px">＋ 定型文を足す</button>
+     <h3 style="margin-top:18px">結果文のボタン（選び肢）</h3>
+     <p class="note">入力画面の「記事欄の結果文」に並ぶボタンです。いちばん上が、新しく点検を始めたときに最初から入る文です。「書かない」はいつも最後に出ます。</p>
+     <div id="rList">${rl.map((t,i)=>`<div class="orow rrow" data-i="${i}"><textarea rows="2">${esc(t)}</textarea><button class="sm" data-rdel="${i}">削除</button><span class="grip">≡</span></div>`).join("")}</div>
+     <button id="rAdd" style="width:100%;margin-top:6px">＋ 結果文を足す</button>
      <div class="btncol obar"><button class="pri" id="eOk">保存</button><button id="eNoBtn">やめる</button></div></div>`;
-    const sync=()=>{no=sh.querySelector("#eNo").value;list=[...sh.querySelectorAll("#eList .trow")].map(r=>r.querySelector("textarea").value)};
+    const sync=()=>{no=sh.querySelector("#eNo").value;list=[...sh.querySelectorAll("#eList .trow")].map(r=>r.querySelector("textarea").value);rl=[...sh.querySelectorAll("#rList .rrow")].map(r=>r.querySelector("textarea").value)};
     makeDraggable(sh.querySelector("#eList"),".trow",".grip",sh.querySelector(".pane"),()=>{});
+    makeDraggable(sh.querySelector("#rList"),".rrow",".grip",sh.querySelector(".pane"),()=>{});
+    sh.querySelectorAll("[data-rdel]").forEach(b=>b.onclick=()=>{sync();const row=b.closest(".rrow");const i=[...sh.querySelectorAll("#rList .rrow")].indexOf(row);rl.splice(i,1);draw()});
+    sh.querySelector("#rAdd").onclick=()=>{sync();rl.push("");draw();const t=sh.querySelectorAll("#rList textarea");t[t.length-1].focus()};
     sh.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{sync();const row=b.closest(".trow");const i=[...sh.querySelectorAll("#eList .trow")].indexOf(row);list.splice(i,1);draw()});
     sh.querySelector("#eAdd").onclick=()=>{sync();list.push("");draw();const t=sh.querySelectorAll("#eList textarea");t[t.length-1].focus()};
     sh.querySelector("#eNoBtn").onclick=()=>{sh.remove();after&&after()};
-    sh.querySelector("#eOk").onclick=()=>{sync();if(!confirm("定型文を上書きします。よろしいですか？"))return;S.templates=list.map(x=>x.trim()).filter(Boolean);S.settings.kyoikuNo=no.trim();S.mastersDirty=true;persist(true);sh.remove();toast("定型文を保存しました");after&&after()};
+    sh.querySelector("#eOk").onclick=()=>{sync();if(!confirm("定型文を上書きします。よろしいですか？"))return;S.templates=list.map(x=>x.trim()).filter(Boolean);S.resOpts=rl.map(x=>x.trim()).filter(x=>x&&x!=="書かない");S.settings.kyoikuNo=no.trim();S.mastersDirty=true;persist(true);sh.remove();toast("定型文を保存しました");after&&after()};
   };
   draw();
 }
@@ -1054,10 +1082,10 @@ function feeHTML(r){
   <tr><td>電力量料金（${fmt(r.pe)}円/kWh）</td><td>${r.feeEnergy==null?'― <span class="note">（検針値を入れると出ます）</span>':fmt(r.feeEnergy)+" 円/月"}</td></tr>
   <tr><td>合計（概算）</td><td>${fmt(r.feeTotal)} 円/月</td></tr></table>`;
 }
-function historyGraph(rec,c){
+function historyGraph(rec,c,prev){
   const rs=recsOf(rec.cust).filter(x=>x.id!==rec.editOf&&x.id!==rec.id);
   const pts=[];for(let i=0;i<rs.length;i++){const r=calcRef(rs[i],i?rs[i-1]:null,c);pts.push({d:rs[i].v.C,use:r.perMonth,kw:r.maxP})}
-  const r0=calcRef(rec,cur.prev,c);pts.push({d:rec.v.C,use:r0.perMonth,kw:r0.maxP,now:true});
+  const r0=calcRef(rec,prev,c);pts.push({d:rec.v.C,use:r0.perMonth,kw:r0.maxP,now:true});
   const P=pts.slice(-12);
   const bars=(key,title,unit,col)=>{const vals=P.map(p=>p[key]);const mx=Math.max(...vals.filter(x=>x!=null),0);if(!mx)return `<p class="note">${title}：データがありません</p>`;
     const W=340,H=150,bw=W/P.length;
@@ -1068,12 +1096,16 @@ function historyGraph(rec,c){
     return `<div style="margin-top:12px"><b>${title}</b><span class="note">（${unit}・赤が今回）</span>${g}</div>`};
   return bars("use","月あたり使用電力量","kWh/月","#2d5a8e")+bars("kw","最大デマンド","kW","#5b8c5a");
 }
-function showFee(){
-  if(!cur||!cur.rec)return;
+/* v2-23：name を渡すと（顧客の設定から）、入力中でなければ、そのお客様のいちばん新しい記録で出す */
+function showFee(name){
+  let rec,prev,c;
+  if(cur&&cur.rec&&(!name||cur.rec.cust===name)){rec=cur.rec;prev=cur.prev;c=cur.c}
+  else if(name){rec=lastRec(name);if(!rec){toast("まだ点検記録がないので、料金は出せません");return}prev=lastRec(name,rec.v.C,rec.id);c=cust(name)}
+  else return;
   const sh=document.createElement("div");sh.className="sheet";
-  const draw=()=>{sh.innerHTML=`<div class="pane"><h3>電気料金の概算</h3><div class="ref">${feeHTML(calcRef(cur.rec,cur.prev,cur.c))}</div><div id="feeGraph"></div><p class="note">単価は「設定」で変えられます。契約電力・力率割引・燃料費調整などは含まない概算です。</p><button style="width:100%;margin-top:8px" id="fClose">閉じる</button></div>`;
+  const draw=()=>{sh.innerHTML=`<div class="pane"><h3>電気料金の概算</h3>${rec===(cur&&cur.rec)?"":`<p class="note">${esc(rec.cust)}：${esc(ymdJ(rec.v.C))} の点検記録から</p>`}<div class="ref">${feeHTML(calcRef(rec,prev,c))}</div><div id="feeGraph"></div><p class="note">単価は「設定」で変えられます。契約電力・力率割引・燃料費調整などは含まない概算です。</p><button style="width:100%;margin-top:8px" id="fClose">閉じる</button></div>`;
     sh.querySelectorAll("[data-bm]").forEach(b=>b.onclick=()=>{S.settings.baseMode=b.dataset.bm;persist();draw()});
-    const gb=sh.querySelector("#feeGraph");if(gb)gb.innerHTML=historyGraph(cur.rec,cur.c);
+    const gb=sh.querySelector("#feeGraph");if(gb)gb.innerHTML=historyGraph(rec,c,prev);
     sh.querySelector("#fClose").onclick=()=>sh.remove()};
   sh.onclick=e=>{if(e.target===sh)sh.remove()};
   draw();document.body.appendChild(sh);
@@ -1136,15 +1168,25 @@ function showPreview(rec){
 function finalize(){
   const rec=cur.rec;
   rec.v.C=rec.v.C||today();
-  if(rec.editOf){const i=S.records.findIndex(r=>r.id===rec.editOf);const old=i>=0?S.records[i]:null;const nr=applyHidden(rec);  // v2-22：チェックを外した項目は消すdelete nr.editOf;nr.id=rec.editOf;nr.saved=false;nr.u=new Date().toISOString();
-    if(old){if(old._orig)nr._orig=old._orig;else if(old.saved){const o=JSON.parse(JSON.stringify(old));delete o._orig;nr._orig=o}}
+  /* v2-23：保存した記録を直して保存したら、前の版を残して v2、v3…（上書きしない） */
+  if(rec.editOf){const i=S.records.findIndex(r=>r.id===rec.editOf);const old=i>=0?S.records[i]:null;
+    const nr=applyHidden(rec);delete nr.editOf;delete nr._orig;nr.id=rec.editOf;
+    if(old&&recSig(old)===recSig(nr)){delete S.drafts[rec.cust];persist(true);toast("変更がないので、版はそのままです");openDone(old,false);return}
+    nr.saved=false;nr.u=new Date().toISOString();
+    if(old){keepOldVer(old);nr.ver=verOf(old)+1}else nr.ver=verOf(rec);
     if(i>=0)S.records[i]=nr;else S.records.push(nr);delete S.drafts[rec.cust];persist(true);openDone(nr,true);return}
   const id=rec.cust+"|"+rec.v.C;
-  const nr={...applyHidden(rec),id,saved:false,u:new Date().toISOString()};  // v2-22：チェックを外した項目は消す
+  const nr={...applyHidden(rec),id,saved:false,u:new Date().toISOString(),ver:1};  // v2-22：チェックを外した項目は消す
   const i=S.records.findIndex(r=>r.id===id);
-  if(i>=0){if(!confirm("同じ日の記録があります。上書きしますか？"))return;S.records[i]=nr}else S.records.push(nr);
+  if(i>=0){const old=S.records[i];if(!confirm(`同じ日の記録があります。\n新しい版（v${verOf(old)+1}）として保存しますか？\n（前の版も残ります）`))return;keepOldVer(old);nr.ver=verOf(old)+1;S.records[i]=nr}else S.records.push(nr);
   delete S.drafts[rec.cust];persist(true);openDone(nr,true);
 }
+/* v2-23：版の管理。S.records＝いちばん新しい版、S.oldVers＝前の版（直す前の内容） */
+function verOf(r){return Math.max(1,parseInt(r&&r.ver,10)||1)}
+function verKey(r){return r.id+"#"+verOf(r)}
+function keepOldVer(r){const o=JSON.parse(JSON.stringify(r));delete o._orig;delete o.editOf;o.ver=verOf(r);S.oldVers=S.oldVers||[];if(!S.oldVers.some(x=>verKey(x)===verKey(o)))S.oldVers.push(o)}
+function oldVersOf(id){return (S.oldVers||[]).filter(x=>x.id===id).sort((a,b)=>verOf(b)-verOf(a))}
+function verTag(r){return verOf(r)>1?"v"+verOf(r):""}
 function savedPop(){
   document.querySelectorAll(".savedpop").forEach(x=>x.remove());
   const el=document.createElement("div");el.className="savedpop";el.innerHTML="<div>✔ 保存しました</div>";
@@ -1323,6 +1365,10 @@ function migrateState(){
   // v2-21：計器用変成器の結果はVCTの○／×に関係なく選べる。入力途中で「―」になっていた分は「〇」に
   for(const d of Object.values(S.drafts||{}))if(d&&d.v&&d.v.CZ==="―")d.v.CZ="〇";
   migrate211();
+  /* v2-23：版の管理。v2-22で直して保存した記録に残っていた印を消して、バックアップの対象にする／「直しを取り消す」の控えは前の版（v1）にする */
+  S.oldVers=S.oldVers||[];
+  for(const r of S.records){if(r.editOf){delete r.editOf;r.saved=false}
+    if(r._orig){const o=r._orig;delete r._orig;if(recSig(o)!==recSig(r)){o.id=r.id;o.ver=verOf(r);o.saved=true;keepOldVer(o);r.ver=verOf(r)+1}}}
   if(S.settings&&S.settings.baseMode!=="all")S.settings.baseMode="12m";
 }
 /* v2-11：一度だけのデータ直し */
@@ -1385,14 +1431,14 @@ function buildCsvFiles(){
   const cr=custRows();
   // 点検記録
   const baseF=ALL_FIELDS.filter(f=>f.h);
-  const recs=S.records.slice().sort((a,b)=>(a.v.C||"").localeCompare(b.v.C||"")||a.cust.localeCompare(b.cust,"ja"));
+  const recs=[...S.records,...(S.oldVers||[])].sort((a,b)=>(a.v.C||"").localeCompare(b.v.C||"")||a.cust.localeCompare(b.cust,"ja")||verOf(a)-verOf(b));  // v2-23：前の版も入れる
   let rTR=0;for(const r of recs)for(const k of Object.keys(r.trs||{}))rTR=Math.max(rTR,Number(k)||0);
   const extras=[...new Set(recs.flatMap(r=>Object.keys(r.extra||{})))];
-  const rh=["顧客番号","事業所名","最終更新",...baseF.map(f=>f.h)];for(let n=1;n<=rTR;n++){rh.push(`TR${n}名称`);for(const [l] of R_TR)rh.push(`TR${n}${l}`)}for(const e of extras)rh.push("追加:"+e);
+  const rh=["顧客番号","事業所名","最終更新","版","記録ID",...baseF.map(f=>f.h)];for(let n=1;n<=rTR;n++){rh.push(`TR${n}名称`);for(const [l] of R_TR)rh.push(`TR${n}${l}`)}for(const e of extras)rh.push("追加:"+e);
   const rr=[rh];
   for(const r of recs){
     const c=byName[r.cust]||{};
-    const row=[c.id||"",r.cust,r.u||"",...baseF.map(f=>{const x=r.v[f.k];if(f.type==="date")return ymdSlash(x);if(f.pct){const n=num(x);return n==null?(x??""):(n<=1.5?n:n/100)}return x??""})];
+    const row=[c.id||"",r.cust,r.u||"",verOf(r),String(r.id||"").slice(String(r.cust).length+1),...baseF.map(f=>{const x=r.v[f.k];if(f.type==="date")return ymdSlash(x);if(f.pct){const n=num(x);return n==null?(x??""):(n<=1.5?n:n/100)}return x??""})];
     const ts=trsOf(r.cust);
     for(let n=1;n<=rTR;n++){const o=(r.trs||{})[n]||{};const t=ts.find(x=>x.no===n);row.push(t?t.name:"");for(const [,k] of R_TR)row.push(o[k]??"")}
     for(const e of extras)row.push((r.extra||{})[e]??"");
@@ -1405,6 +1451,7 @@ function buildCsvFiles(){
   for(const [l,k] of SET_KEYS)sr.push(["設定",l,st[k]??""]);
   sr.push(["情報","保存したスマホ",S.device||"スマホ"]);sr.push(["情報","保存日時",new Date().toISOString()]);
   for(const t of S.templates)sr.push(["定型文","",t]);
+  for(const t of resChoices())sr.push(["結果文","",t]);  // v2-23
   for(const it of S.items)sr.push(["追加項目",it.name,"",it.type||"",it.unit||"",it.opts||"",it.target||"",it.compare||""]);
   for(const [name,o] of Object.entries(S.orders||{})){const c=byName[name];if(c)sr.push(["並び順",c.id,JSON.stringify(o)])}
   const stamp="_"+(()=>{const d=new Date();return String(d.getFullYear()).slice(2)+pad(d.getMonth()+1)+pad(d.getDate())+"_"+pad(d.getHours())+pad(d.getMinutes())})();  // v2-18：日時は必ず付ける
@@ -1412,7 +1459,7 @@ function buildCsvFiles(){
   return [mk("顧客マスタ",toCsvX(cr)),mk("点検記録",recText),mk("設定",toCsvX(sr))];
 }
 function markAllSaved(){
-  S.records.forEach(x=>{x.saved=true;delete x._orig});S.mastersDirty=false;S.lastSave={dev:S.device||"スマホ",at:new Date().toISOString()};persist(true);
+  S.records.forEach(x=>{x.saved=true;delete x._orig});(S.oldVers||[]).forEach(x=>x.saved=true);S.mastersDirty=false;S.lastSave={dev:S.device||"スマホ",at:new Date().toISOString()};persist(true);
   if(screen==="home")goHome();else toast("バックアップ確認完了にしました");
 }
 async function shareCsv(){
@@ -1463,16 +1510,17 @@ async function importCsvFiles(fileList,opts){
   // --- 準備（まだ反映しない）
   let info={};let newSet=null;
   if(got.set){
-    const tpl=[],items=[],orders={},sets={};
+    const tpl=[],items=[],orders={},sets={},resl=[];
     for(const r of got.set.rows.slice(1)){
       const [kind,key,val,type,unit,opts2,target,compare]=r;
       if(kind==="設定"){const k=SET_KEYS.find(x=>x[0]===key);if(k)sets[k[1]]=val}
       else if(kind==="情報"){if(key==="保存したスマホ")info.dev=val;if(key==="保存日時")info.at=val}
       else if(kind==="定型文"&&!blank(val))tpl.push(val);
+      else if(kind==="結果文"&&!blank(val))resl.push(val);
       else if(kind==="追加項目"&&!blank(key))items.push({name:key,type,unit,opts:opts2,target,compare});
       else if(kind==="並び順"&&!blank(key)){try{orders[key]=JSON.parse(val)}catch(e){}}
     }
-    newSet={tpl,items,orders,sets};
+    newSet={tpl,items,orders,sets,resl};
   }
   let newCust=null;
   if(got.cust){
@@ -1508,19 +1556,26 @@ async function importCsvFiles(fileList,opts){
       for(const f of baseF){let val=g(f.h);if(blank(val))continue;if(f.type==="date")val=slashYmd(val);else if(typeof val==="string")val=normDash(val);rec.v[f.k]=val}
       for(const col of h){let m=col.match(/^TR(\d+)(.+)$/);if(m){const n=+m[1];const k=R_TR.find(x=>x[0]===m[2]);if(k&&!blank(g(col))){rec.trs[n]=rec.trs[n]||{};rec.trs[n][k[1]]=normDash(g(col))}}
         m=col.match(/^追加:(.+)$/);if(m&&!blank(g(col)))rec.extra[m[1]]=g(col)}
-      rec.id=rec.cust+"|"+rec.v.C;incoming.push(rec);
+      {const rid=String(g("記録ID")).trim();rec.id=rec.cust+"|"+(/^\d{4}-\d{2}-\d{2}$/.test(rid)?rid:rec.v.C)}
+      rec.ver=verOf({ver:g("版")});incoming.push(rec);
     }
+    /* v2-23：同じ記録の中でいちばん大きい版が「いまの記録」、ほかは前の版 */
+    const top=new Map();for(const r of incoming){const t=top.get(r.id);if(!t||verOf(r)>verOf(t))top.set(r.id,r)}
+    const olds=new Map((S.oldVers||[]).map(o=>[verKey(o),o]));const addOld=o=>{if(!olds.has(verKey(o)))olds.set(verKey(o),o)};
+    for(const r of incoming)if(top.get(r.id)!==r)addOld(r);
     const local=new Map(S.records.map(r=>[r.id,r]));const res=new Map(local);
     let onlyCsv=0,diffNew=0,diffKeep=0;const inIds=new Set();
-    for(const r of incoming){inIds.add(r.id);const l=local.get(r.id);
+    for(const r of top.values()){inIds.add(r.id);const l=local.get(r.id);
       if(!l){res.set(r.id,r);onlyCsv++;continue}
+      if(verOf(r)!==verOf(l)){if(verOf(r)>verOf(l)){addOld(l);res.set(r.id,r);diffNew++}else{addOld(r);diffKeep++}continue}
       if(recSig(l)===recSig(r)){if(!l.u&&r.u)res.set(r.id,{...l,u:r.u});continue}
       const lu=l.u||"",ru=r.u||"";
       const takeCsv=ru&&lu?ru>lu:(ru?true:(lu?false:l.saved));
       if(takeCsv){res.set(r.id,r);diffNew++}else diffKeep++;
     }
     const onlyLocal=S.records.filter(r=>!inIds.has(r.id)).length;
-    recPlan={res,onlyCsv,onlyLocal,diffNew,diffKeep,total:res.size};
+    const cur2=new Set([...res.values()].map(verKey));const oldList=[...olds.values()].filter(o=>!cur2.has(verKey(o)));
+    recPlan={res,oldList,onlyCsv,onlyLocal,diffNew,diffKeep,total:res.size};
   }
   // --- 見比べ
   if(!opts.noAsk){
@@ -1536,15 +1591,15 @@ async function importCsvFiles(fileList,opts){
     if(!(await askSheet(html,opts.fromMaster?"反映する":"読み込む")))return false;
   }
   // --- 反映
-  if(newSet){Object.assign(S.settings,newSet.sets);S.templates=newSet.tpl;S.items=newSet.items;S._ordersById=newSet.orders;applyFont();msgs.push(`設定：定型文 ${newSet.tpl.length}件／追加項目 ${newSet.items.length}件`)}
+  if(newSet){Object.assign(S.settings,newSet.sets);S.templates=newSet.tpl;S.resOpts=newSet.resl;S.items=newSet.items;S._ordersById=newSet.orders;applyFont();msgs.push(`設定：定型文 ${newSet.tpl.length}件／追加項目 ${newSet.items.length}件`)}
   if(newCust){
-    for(const [a,b] of newCust.renames){S.records.forEach(r=>{if(r.cust===a){r.cust=b;r.id=b+"|"+r.v.C}});if(S.drafts[a]){S.drafts[b]=S.drafts[a];S.drafts[b].cust=b;delete S.drafts[a]}if(S.orders[a]){S.orders[b]=S.orders[a];delete S.orders[a]}}
+    for(const [a,b] of newCust.renames){[...S.records,...(S.oldVers||[])].forEach(r=>{if(r.cust===a){r.cust=b;r.id=b+String(r.id).slice(a.length)}});if(S.drafts[a]){S.drafts[b]=S.drafts[a];S.drafts[b].cust=b;delete S.drafts[a]}if(S.orders[a]){S.orders[b]=S.orders[a];delete S.orders[a]}}
     S.customers=newCust.customers;S.trs=newCust.trs;S.custExtraCols=newCust.h.filter(col=>!blank(col)&&!C_COLS.some(x=>x[0]===col)&&!/^TR\d+/.test(col));
     for(const c of S.customers)if(blank(c.id))c.id=nextCustId();
     msgs.push(`顧客マスタ：顧客 ${newCust.customers.length}件／TR ${newCust.trs.length}台${newCust.renames.length?`／名前の変更 ${newCust.renames.length}件`:""}`);
   }
   if(S._ordersById){const byId=Object.fromEntries(S.customers.map(c=>[c.id,c.name]));S.orders={};for(const [id,o] of Object.entries(S._ordersById))if(byId[id])S.orders[byId[id]]=o;delete S._ordersById}
-  if(recPlan){S.records=[...recPlan.res.values()];msgs.push(`点検記録：${recPlan.total}件（足した ${recPlan.onlyCsv}件／入れ替え ${recPlan.diffNew}件）`)}
+  if(recPlan){S.records=[...recPlan.res.values()];S.oldVers=recPlan.oldList;msgs.push(`点検記録：${recPlan.total}件（足した ${recPlan.onlyCsv}件／入れ替え ${recPlan.diffNew}件）`)}
   if(opts.fromMaster){S.mastersDirty=true}  // v2-17：編集で直した分は、まだOneDriveに保存されていない
   else{if(newCust)S.mastersDirty=false;S.lastLoad={dev:info.dev||"",at:info.at||"",when:new Date().toISOString()}}
   migrateState();persist(true);
@@ -1709,7 +1764,7 @@ function formValue(a,x){
     case "AT29":return {v:r.contract??DASH};
     case "M32":return {t:dd?(dd.getUTCMonth()+1)+"/"+dd.getUTCDate():""};
     case "M33":return {t:res("CU","pas")};case "M34":return {t:res("CV")};case "M35":return {t:res("CW")};case "M36":return {t:res("CX")};
-    case "M37":return {t:res("CY","arr")};case "M38":return {t:res("CZ")};  // v2-22：VCTの○／×（温度を書くかどうか）に関係なく「〇」case "M39":return {t:res("DB")};case "M40":return {t:res("DC")};
+    case "M37":return {t:res("CY","arr")};case "M38":return {t:res("CZ")};  /* v2-22：VCTの○／×（温度を書くかどうか）に関係なく「〇」 */case "M39":return {t:res("DB")};case "M40":return {t:res("DC")};
     case "M41":return {t:res("DD")};case "M42":return {t:res("DE")};case "M43":return {t:res("DF")};case "M44":return {t:res("DG")};case "M45":return {t:res("DH")};
     case "M46":return {t:res("DI","c")};case "M47":return {t:res("DJ","l")};case "M48":return {t:res("DK")};case "M49":return {t:res("DL","zk")};
     case "M50":return {t:res("DM")};case "M51":return {t:res("DN")};case "M52":return {t:res("DO")};case "M53":return {t:res("DP")};case "M54":return {t:res("DQ")};
@@ -1730,6 +1785,9 @@ function formValue(a,x){
    pre（コンデンサ・絶縁監視・結果文）はないときは詰める。コメントは詰めない（最後の空いたコメントより下は出さない） */
 function zenAll(s){return String(s??"").replace(/[!-~]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xFEE0)).replace(/ /g,"　")}
 const CMT_KEYS=["BV","BW","BX","BY","BZ","CA","CB","CMT8"];
+/* v2-23：全角の「ｋｖａｒ」を半角に／入らないときに試す、容量の数字も半角にした文 */
+function kvarHan(s){return String(s).replace(/[ｋＫ][ｖＶ][ａＡ][ｒＲ]/g,m=>m.replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)))}
+function kvarNumHan(s){return String(s).replace(/[０-９．]+(?=kvar)/gi,m=>m.replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)))}
 function memoLines(x){
   if(x._ml)return x._ml;const {c}=x;const v=x.vk;let l2="";const pre=[];
   if(!blank(c.kiji))l2=fillPh(c.kiji,v);
@@ -1737,12 +1795,13 @@ function memoLines(x){
     const set=(no,io,cc,ct,lc,lt)=>{const p=[];if(!blank(ct))p.push("C"+no+(has(cc)?"（"+capLabel(cc)+"）":"")+"："+dv(ct)+"℃");if(!blank(lt))p.push("L"+no+(has(lc)?"（"+capLabel(lc)+"）":"")+"："+dv(lt)+"℃");if(!p.length)return;a.push((blank(io)?"":"C"+no+"L"+no+"　"+dv(io)+"　")+p.join("　"))};
     set(2,v.BG,c.c2,v.BH,c.l2,v.BI);set(3,"",c.c3,v.BJ,c.l3,v.BK);
     const zk=present(c,"zk")&&(!blank(v.BS)||!blank(v.BT)||!blank(v.BU))?`絶縁監視装置　発報：${dv(v.BS)||DASH}　電波：${dv(v.BT)||DASH}本　電圧：${dv(v.BU)||DASH}Ｖ`:"";
-    let cap=a.join("　");if(a.some(t=>t.startsWith("C2L2")))cap=zenAll(cap);  // v2-22：C2L2の行は全部全角
+    let cap=a.join("　");if(a.some(t=>t.startsWith("C2L2")))cap=kvarHan(zenAll(cap));  // v2-22：C2L2の行は全部全角（v2-23：kvar だけ半角）
     if(cap){l2=cap;if(zk)pre.push(zk)}else l2=zk;
   }
   pre.push(v.RES==="書かない"?"":(v.RES||"異常ありませんでした。"));
   const cm=CMT_KEYS.map(k=>v[k]||"");while(cm.length&&blank(cm[cm.length-1]))cm.pop();
-  return x._ml={l2,pre,cm,all:[l2,...pre].filter(t=>!blank(t)).concat(cm)};
+  const l2alt=kvarNumHan(l2);
+  return x._ml={l2,l2alt:l2alt!==l2?l2alt:"",pre,cm,all:[l2,...pre].filter(t=>!blank(t)).concat(cm)};
 }
 function trCellValue(tr,key,tv){
   const rated=ratedCurrent(tr);
@@ -1756,8 +1815,9 @@ function trCellValue(tr,key,tv){
 }
 function formFamily(fn){if(/教科書/.test(fn))return '"Noto Serif JP","Yu Mincho",serif';return '"Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",sans-serif'}
 /* v2-22：前のExcelの用紙（HGPゴシックE）より細く・小さく見えたので、太くして ×0.92 をやめる */
-const FORM_W=700,FORM_WB=800;
-function formWeight(fn,b){if(b)return FORM_WB;if(/ｺﾞｼｯｸE|ゴシックE/.test(fn))return FORM_W;if(/ｺﾞｼｯｸM/.test(fn))return 600;return 400}
+/* v2-23：用紙の文字は全部 800（変えるときは FORM_W の1か所だけ） */
+const FORM_W=800,FORM_WB=FORM_W;
+function formWeight(fn,b){return FORM_W}
 const FORM_FS=1;
 const FORM_DROP_LINES=new Set(["216.17,871.2","227.55,871.2","238.92,871.2"]);
 const FORM_DROP_TEXT=new Set(["AT52"]);
@@ -1866,9 +1926,9 @@ function buildFormPages(rec){
    const P=14.6,bot=Lo.rowY[47]-1.2,fs=FL.fs*FORM_FS;
    ls.forEach((s,i)=>{const y=bot-(ls.length-i)*P;h+=`<div class="fb fit" style="left:254.2pt;top:${y.toFixed(2)}pt;width:348.8pt;height:${P}pt;align-items:flex-end;font-size:${fs.toFixed(2)}pt;${fw}"><span>${esc(s)}</span></div>`})}
   /* 記事欄：コンデンサ・絶縁監視・結果文は詰める／コメント1〜8は詰めない */
-  {const ls=memoLines(x).all;
+  {const ml=memoLines(x),ls=ml.all;
    const P=15.4,top=Lo.rowY[33]+2.5,fs=FL.fs*FORM_FS;
-   ls.forEach((s,i)=>{if(blank(s))return;const y=top+i*P;h+=`<div class="fb fit" style="left:254.2pt;top:${y.toFixed(2)}pt;width:348.8pt;height:${P}pt;align-items:flex-end;font-size:${fs.toFixed(2)}pt;${fw}"><span>${esc(s)}</span></div>`})}
+   ls.forEach((s,i)=>{if(blank(s))return;const y=top+i*P;h+=`<div class="fb fit"${i===0&&s===ml.l2&&ml.l2alt?` data-alt="${esc(ml.l2alt)}"`:""} style="left:254.2pt;top:${y.toFixed(2)}pt;width:348.8pt;height:${P}pt;align-items:flex-end;font-size:${fs.toFixed(2)}pt;${fw}"><span>${esc(s)}</span></div>`})}
   /* 発電装置【試運転】結果：1つの枠にまとめてまん中に */
   {const b=Lo.boxes.find(b=>b.a==="S49");const gt=(formValue("S49",x)||{}).t||"";
    h+=`<div class="fb" style="left:204.79pt;top:${b.y}pt;width:216.17pt;height:${b.h}pt;justify-content:center;align-items:center;letter-spacing:0.08em;font-size:${(FL.fs*FORM_FS).toFixed(2)}pt;${fw}"><span>${esc(gt+"発電装置【試運転】結果")}</span></div>`}
@@ -1885,7 +1945,7 @@ function buildFormPages(rec){
   let pages=`<div class="fpage"><div class="fsheet" style="width:${Lo.W}pt;height:${Lo.H}pt">${linesSVG(lines,Lo.W,Lo.H)}${h}</div></div>`;
   if(trs.length>TR_N){
     const rows=trs.slice(TR_N).map(tr=>{const tv=x.rec.trs[tr.no]||{};return "<tr>"+Object.entries(FORM_TR_COLS).map(([cl,key])=>{const b=trBoxes[cl]||{nf:"General"};const fv=trCellValue(tr,key,tv);return `<td>${esc(fv.t!=null?fv.t:fmtCell(fv.v,b.nf))}</td>`}).join("")+"</tr>"}).join("");
-    pages+=`<div class="fpage"><div class="fsheet2"><div style="font-size:12pt;font-weight:700;margin:4pt 0">${esc(x.rec.cust)}　２、負荷状況（続き）</div><table><tr><th>用途</th><th>相線</th><th>容量(kVA)</th><th>定格電流(A)</th><th>R-S</th><th>S-T</th><th>T-R</th><th>R</th><th>S</th><th>T</th><th>最大値</th><th>負荷率(%)</th><th>漏洩電流(mA)</th><th>機器温度(℃)</th></tr>${rows}</table></div></div>`;
+    pages+=`<div class="fpage"><div class="fsheet2"><div style="font-size:12pt;font-weight:${FORM_W};margin:4pt 0">${esc(x.rec.cust)}　２、負荷状況（続き）</div><table><tr><th>用途</th><th>相線</th><th>容量(kVA)</th><th>定格電流(A)</th><th>R-S</th><th>S-T</th><th>T-R</th><th>R</th><th>S</th><th>T</th><th>最大値</th><th>負荷率(%)</th><th>漏洩電流(mA)</th><th>機器温度(℃)</th></tr>${rows}</table></div></div>`;
   }
   return pages;
 }
@@ -1893,6 +1953,7 @@ function fitForm(root){
   root.querySelectorAll(".fb.fit").forEach(el=>{
     const sp=el.firstElementChild;if(!sp)return;
     let fs=parseFloat(el.style.fontSize);let guard=0;
+    if(el.dataset.alt&&sp.offsetWidth>el.clientWidth-3)sp.textContent=el.dataset.alt;  // v2-23：小さくする前に、容量の数字も半角で試す
     while((sp.offsetWidth>el.clientWidth-3||sp.offsetHeight>el.clientHeight+1)&&fs>4.5&&guard++<30){fs-=0.5;el.style.fontSize=fs+"pt"}
   });
 }
@@ -2017,7 +2078,7 @@ function unitHTML(u){
   if(u.kind==="f"&&u.keys.length===1&&u.keys[0]==="RES"){
     const f=FIELD.RES,val=rec.v.RES,shown=val==="書かない"?"":(val??"");const pv=prevVal("RES");
     return `<div class="fld" data-fid="v:RES"><div class="lab">${esc(f.label)}<span class="u">ボタンで選んで、文を直すこともできます</span></div><div class="prev">前回：<b>${blank(pv)?"―":esc(pv)}</b></div>
-      <div class="opts" style="margin-bottom:6px">${f.opts.map(o=>`<button type="button" data-res="${esc(o)}" class="${String(val)===o?"on":""}">${esc(o)}</button>`).join("")}</div>
+      <div class="opts" style="margin-bottom:6px">${resOpts().map(o=>`<button type="button" data-res="${esc(o)}" class="${String(val)===o?"on":""}">${esc(o)}</button>`).join("")}</div>
       <div class="row"><textarea data-id="v:RES" rows="2" placeholder="（書かない）">${esc(shown)}</textarea></div><div class="msgs"></div></div>`}
   if(u.kind==="f"&&["T|U|V","W|X|Y"].includes(u.keys.join("|"))){
     const volt=u.keys[0]==="T";const ids=u.keys.map(k=>"v:"+k);
@@ -2148,12 +2209,15 @@ function pdfBaseName(rec){
   const c=cust(rec.cust)||{};
   let tpl=String(c.pdfName||"").trim();
   if(!tpl&&/テンフィールズ|ﾃﾝﾌｨｰﾙｽﾞ/.test(rec.cust))tpl=TENFIELDS_PDF;
-  if(!tpl)tpl="{事業所名}{yymmdd}_月次点検表_"+APP_VER;
+  if(!tpl)tpl="{事業所名}{yymmdd}_月次点検表";
   const s=String(rec.v.C||"");const y=s.slice(0,4),m=s.slice(5,7),d=s.slice(8,10);
   const ti=tmIdx(rec.v.TM);const tmm=ti!=null?pad(ti%12+1):m;  // v2-21g：{mm}は何月分（前倒しなら予定の月）
   const name=tpl.replace(/\{事業所名\}/g,rec.cust).replace(/\{yymmdd\}/g,y.slice(2)+m+d).replace(/\{yyyy\}/g,y).replace(/\{mm\}/g,tmm).replace(/\{m\}/g,String(+tmm||"")).replace(/\{dd\}/g,d);
-  return name.replace(/\.pdf$/i,"").replace(/[\\\/:*?"<>|]/g,"").trim();
+  /* v2-23：末尾に 版（v2から）と、その版を保存した日時12桁（あとで作り直しても同じ名前） */
+  return (name.replace(/\.pdf$/i,"").replace(/[\\\/:*?"<>|]/g,"").trim()+(verOf(rec)>1?"_v"+verOf(rec):"")+"_"+verStamp(rec));
 }
+function verStamp(r){const d=r&&r.u?new Date(r.u):null;if(d&&!isNaN(d))return ""+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+pad(d.getHours())+pad(d.getMinutes());
+  return String(r.v.C||today()).replace(/-/g,"")+String(normTime(r.v.D)||"00:00").replace(":","")}
 
 /* ================== 設定 ================== */
 function showSettings(){
@@ -2173,7 +2237,7 @@ function showSettings(){
     <div class="kv"><span>温度の上昇（℃）</span><input id="sTt" inputmode="decimal" value="${esc(st.thTemp)}"></div>
     <p class="note" style="margin-top:10px">TRの電圧の範囲（値の大きさで判定：150V未満＝100V系、150〜300V＝200V系、300〜600V＝400V系）。100V系・200V系は法令（101±6V・202±20V）、400V系は法令の値がないため目安（404±40V）です。</p>
     ${[["1","100V系"],["2","200V系"],["3","400V系"]].map(([n,l])=>`<div class="kv"><span>${l}（下限〜上限）</span><span><input id="sR${n}a" inputmode="decimal" value="${esc(st["rLo"+n])}" style="width:4em">〜<input id="sR${n}b" inputmode="decimal" value="${esc(st["rHi"+n])}" style="width:4em"></span></div>`).join("")}</div>
-   <div class="card"><h2>定型文</h2><p class="note">保安教育資料の号：${esc(st.kyoikuNo||"未設定")}　／　定型文 ${S.templates.length}件</p><button id="sTpl" style="width:100%">定型文を編集する</button></div>
+   <div class="card"><h2>定型文・結果文</h2><p class="note">保安教育資料の号：${esc(st.kyoikuNo||"未設定")}　／　定型文 ${S.templates.length}件　／　結果文のボタン ${resChoices().length}件</p><button id="sTpl" style="width:100%">定型文・結果文を編集する</button></div>
    <div class="card"><h2>表示・用紙</h2>
     <div class="kv"><span>文字の大きさ</span><select id="sFs">${[[18,"標準"],[20,"大"],[23,"特大"],[26,"超特大"]].map(([v,l])=>`<option value="${v}" ${Number(st.fontSize)===v?"selected":""}>${l}</option>`).join("")}</select></div>
     <div class="kv"><span>事務所名</span><input id="sOf" value="${esc(st.office)}"></div>
@@ -2204,7 +2268,7 @@ function applyFont(){document.documentElement.style.setProperty("--fs",(Number(S
 /* ================== 起動 ================== */
 (async()=>{
   try{const s=await DB.get("state");if(s){S={...S,...s,settings:{...DEFAULT_SETTINGS,...(s.settings||{})}}}}catch(e){console.warn(e)}
-  for(const [n,d] of Object.entries(S.drafts||{}))if(d&&d.editOf)delete S.drafts[n];  // v2-16：直しかけは捨てる（保存したときだけ書き換わる）
+  for(const [n,d] of Object.entries(S.drafts||{}))if(d&&d.editOf)dropDraft(n);  // v2-16：直しかけは捨てる（保存したときだけ書き換わる）
   migrateState();persist(true);applyFont();goHome();
   setTimeout(async()=>{if(!(await masterHandoff()))unsavedPrompt()},400);
 })();
@@ -2228,6 +2292,7 @@ window.addEventListener("popstate",()=>{
   if(sheets.length){const last=sheets[sheets.length-1];if(last.dataset.lock){toast("どちらかのボタンを選んでください");return}last.remove();return}
   if(screen==="confirm"&&cur&&cur.rec){backToInput(cur.rec.cust);return}
   if(isEditing()){cancelEdit();return}
+  if(screen==="view"&&$("#vBack")){$("#vBack").click();return}
   if(screen!=="home"){if(screen==="input")toast("入力した内容は残っています（入力途中）");goHome();return}
   toast("アプリを閉じるときは、ホームに戻ってください");
 });
