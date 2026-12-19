@@ -236,7 +236,7 @@ details.hist{margin:6px 0 10px;background:#fff;border:1px solid var(--line);bord
 /* ================== 小さな道具 ================== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const APP_VER="v2-23";
+const APP_VER="v2-24";
 const DASH="―";
 const isDashStr=v=>typeof v==="string"&&/^[\s]*[-－ー―‐ｰ−]+[\s]*$/.test(v);
 function normDash(v){return isDashStr(v)?DASH:v}
@@ -1785,23 +1785,23 @@ function formValue(a,x){
    pre（コンデンサ・絶縁監視・結果文）はないときは詰める。コメントは詰めない（最後の空いたコメントより下は出さない） */
 function zenAll(s){return String(s??"").replace(/[!-~]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xFEE0)).replace(/ /g,"　")}
 const CMT_KEYS=["BV","BW","BX","BY","BZ","CA","CB","CMT8"];
-/* v2-23：全角の「ｋｖａｒ」を半角に／入らないときに試す、容量の数字も半角にした文 */
-function kvarHan(s){return String(s).replace(/[ｋＫ][ｖＶ][ａＡ][ｒＲ]/g,m=>m.replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)))}
-function kvarNumHan(s){return String(s).replace(/[０-９．]+(?=kvar)/gi,m=>m.replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)))}
+function hanAll(s){return String(s??"").replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))}
 function memoLines(x){
-  if(x._ml)return x._ml;const {c}=x;const v=x.vk;let l2="";const pre=[];
+  if(x._ml)return x._ml;const {c}=x;const v=x.vk;let l2="";const pre=[];let eqN=0;
   if(!blank(c.kiji))l2=fillPh(c.kiji,v);
   else{const a=[];
     const set=(no,io,cc,ct,lc,lt)=>{const p=[];if(!blank(ct))p.push("C"+no+(has(cc)?"（"+capLabel(cc)+"）":"")+"："+dv(ct)+"℃");if(!blank(lt))p.push("L"+no+(has(lc)?"（"+capLabel(lc)+"）":"")+"："+dv(lt)+"℃");if(!p.length)return;a.push((blank(io)?"":"C"+no+"L"+no+"　"+dv(io)+"　")+p.join("　"))};
     set(2,v.BG,c.c2,v.BH,c.l2,v.BI);set(3,"",c.c3,v.BJ,c.l3,v.BK);
     const zk=present(c,"zk")&&(!blank(v.BS)||!blank(v.BT)||!blank(v.BU))?`絶縁監視装置　発報：${dv(v.BS)||DASH}　電波：${dv(v.BT)||DASH}本　電圧：${dv(v.BU)||DASH}Ｖ`:"";
-    let cap=a.join("　");if(a.some(t=>t.startsWith("C2L2")))cap=kvarHan(zenAll(cap));  // v2-22：C2L2の行は全部全角（v2-23：kvar だけ半角）
+    let cap=hanAll(a.join("　"));  // v2-24：コンデンサの行は、スペース（全角）以外は全部半角
     if(cap){l2=cap;if(zk)pre.push(zk)}else l2=zk;
+    if(cap&&zk)eqN=2;
   }
   pre.push(v.RES==="書かない"?"":(v.RES||"異常ありませんでした。"));
-  const cm=CMT_KEYS.map(k=>v[k]||"");while(cm.length&&blank(cm[cm.length-1]))cm.pop();
-  const l2alt=kvarNumHan(l2);
-  return x._ml={l2,l2alt:l2alt!==l2?l2alt:"",pre,cm,all:[l2,...pre].filter(t=>!blank(t)).concat(cm)};
+  const cm=CMT_KEYS.map(k=>blank(v[k])?"":"　"+String(v[k]).replace(/^[\s　]+/,""));while(cm.length&&blank(cm[cm.length-1]))cm.pop();  // v2-24：コメントは頭に全角スペース1つ
+  if(!eqN&&!blank(l2))eqN=1;  // v2-24：コンデンサ（または固定文）・絶縁監視装置の行の数。そのあと（結果文など）は少しあける
+  const head=[l2,...pre].filter(t=>!blank(t));const resI=v.RES==="書かない"?-1:head.length-1;  // v2-24：結果文の行（その下のコメントとのあいだも少しあける）
+  return x._ml={l2,eqN,resI,pre,cm,all:head.concat(cm)};
 }
 function trCellValue(tr,key,tv){
   const rated=ratedCurrent(tr);
@@ -1825,7 +1825,7 @@ function boxHTML(b,text,fit){
   const ha={left:"flex-start",center:"center",right:"flex-end",centerContinuous:"center",distributed:"center",justify:"flex-start",fill:"flex-start"}[b.ha]||(fit&&/^[－\-+]?[0-9０-９,，.．]+(%|％|℃|kvar|mA)?$/.test(text)?"flex-end":"flex-start");
   const va={top:"flex-start",center:"center",bottom:"flex-end",justify:"center",distributed:"center"}[b.va]||"flex-end";
   const vert=b.rot===255;
-  const style=`${b.ls?`letter-spacing:${b.ls};`:""}left:${b.x}pt;top:${b.y}pt;width:${b.w}pt;height:${b.h}pt;justify-content:${vert?"center":ha};align-items:${vert?"center":va};font-size:${(b.fs*FORM_FS).toFixed(2)}pt;font-weight:${formWeight(b.fn,b.b)};font-family:${formFamily(b.fn)};${b.fill?`background:#${b.fill};`:""}`;
+  const style=`${b.ls?`letter-spacing:${b.ls};`:""}left:${b.x}pt;top:${b.y}pt;width:${b.w}pt;height:${b.h}pt;justify-content:${vert?"center":ha};align-items:${vert?"center":va};font-size:${(b.fs*FORM_FS).toFixed(2)}pt;font-weight:${b.wt||formWeight(b.fn,b.b)};${b.ff?`font-feature-settings:'${b.ff}';`:""}font-family:${formFamily(b.fn)};${b.fill?`background:#${b.fill};`:""}`;
   const inner=vert?`<span class="v">${esc(text)}</span>`:`<span class="${b.wr?"w":""}">${esc(text)}</span>`;
   return `<div class="fb${fit?" fit":""}" data-a="${esc(b.a)}" style="${style}">${inner}</div>`;
 }
@@ -1850,7 +1850,7 @@ function formLayout(){
   let lns=LA.lines.filter(l=>!(inR(l,47.65)&&l[0]===79.64)&&!(inR(l,70.75)&&l[0]>0&&l[0]<603));
   lns=lns.map(l=>l[1]===l[3]&&(l[1]===125.05||l[1]===142.15)&&l[0]===91.02?[79.64,l[1],l[2],l[3],l[4]]:l);lns.push([79.64,47.65,79.64,67.75,"thin"]);for(const xx of R6X.slice(1,-1))lns.push([xx,70.75,xx,87.85,"thin"]);
   const bx=LA.boxes.map(b=>{if(b.a==="A4")return {...b,w:79.64,ls:"0.3em",fs:11.5};if(b.a==="H4")return {...b,y:b.y-1,x:79.64,w:420.96-79.64,ls:"0.12em",fs:14};if(b.a==="A2")return {...b,fs:19};
-    const i=R6A.indexOf(b.a);if(i>=0)return {...b,x:R6X[i],w:R6X[i+1]-R6X[i],va:"center"};return b});
+    const i=R6A.indexOf(b.a);if(i>=0)return {...b,x:R6X[i],w:R6X[i+1]-R6X[i],va:"center",...(b.a==="Y6"?{ls:"-0.1em"}:{})};return b});
   const rx=v=>v>=91.01&&v<=432.35?79.64+(v-91.02)*(432.34-79.64)/(432.34-91.02):v;
   lns=lns.map(l=>l[0]===l[2]&&Math.min(l[1],l[3])>=107.9&&Math.max(l[1],l[3])<=159.3?[rx(l[0]),l[1],rx(l[2]),l[3],l[4]]:l);
   const bx2=bx.map(b=>{const r=rowOf(b.a);if(r>=8&&r<=10){if(b.a==="A8")return {...b,w:79.64};if(b.x>=91&&b.x<432.3){const x1=rx(b.x),x2=rx(b.x+b.w);return {...b,x:x1,w:x2-x1}}}return b});
@@ -1880,7 +1880,9 @@ function formLayout(){
 /* v2-22：発電機の4行（項目の位置は固定。発電機がなくても同じ位置） */
 /* 潤滑油温度・冷却水温度を足して入りきらないので、4行とも 9.5（ほかの欄と同じく、入らないときは小さく） */
 const GEN_FS=9.5;
+/* v2-24：2行目は潤滑油【 】の中を広げて右はしまで（B案） */
 const GEN_POS={51:[7,127.1,222.9,326.7],52:[7,126],53:[7,84,265],54:[7,126,321]};
+const GEN_GAP52="3.9em";
 const GEN_LS={51:"0.09em",52:"0.03em",53:"0.03em",54:"0.03em"};
 function stampOff(c){const s=String((c&&c.noStamp)||"").trim();return s!==""&&!/^[×✕xX0０]$|^無$|^なし$/.test(s)}
 function buildFormPages(rec){
@@ -1896,7 +1898,7 @@ function buildFormPages(rec){
     if(r>=51&&r<=54&&colN(cl)>=colN("S"))continue;
     if(["W44","W45","W46","W47","W34","W35","W36","W37","W38","W39","W40","W41","W42","W43","S49","Y49"].includes(b.a))continue;
     if(b.f){const fv=formValue(b.a,x);if(!fv)continue;const text=fv.t!=null?String(fv.t):fmtCell(fv.v,b.nf);if(text==="")continue;h+=boxHTML(b,text,true)}
-    else if(b.t!=null){if(FORM_DROP_TEXT.has(b.a))continue;if((b.a==="AP48"&&grText(x.p.BL))||(b.a==="AZ48"&&grText(x.v.BL)))continue;let t=b.t;if(b.a==="S35"){h+=boxHTML({...b,ha:"left"},t,false);continue}if(b.a==="A55"){t=`${S.settings.office}　　　TEL：${S.settings.tel}`;h+=boxHTML({...b,ls:"0.38em",y:+(b.y+3.5).toFixed(2)},t,false);continue}if(b.a==="AJ28")t=x.r.mult+"倍";h+=boxHTML(b,t,!!(b.merged||b.sh||b.fit2))}
+    else if(b.t!=null){if(FORM_DROP_TEXT.has(b.a))continue;if((b.a==="AP48"&&grText(x.p.BL))||(b.a==="AZ48"&&grText(x.v.BL)))continue;let t=b.t;if(b.a==="S35"){h+=boxHTML({...b,ha:"left"},t,false);continue}if(b.a==="A55"){t=`${S.settings.office}　　　TEL：${S.settings.tel}`;h+=boxHTML({...b,ls:"0.38em",y:+(b.y+3.5).toFixed(2),wt:700},t,false);continue}if(b.a==="AJ28")t=x.r.mult+"倍";h+=boxHTML(b,t,!!(b.merged||b.sh||b.fit2))}
   }
   if(!blank(x.vk.BD)&&(has(x.c.c)||has(x.c.l)))h+=`<div class="fb" style="left:117pt;top:${Lo.fy(778.4).toFixed(2)}pt;width:17pt;height:14.6pt;justify-content:center;align-items:center;background:#fff;font-size:10.5pt;font-weight:${FORM_WB}"><span>${esc(dv(x.vk.BD))}</span></div>`;
   const slash=(x0,y0,x1,y1)=>`<svg class="fl" viewBox="0 0 ${Lo.W} ${Lo.H}" width="${Lo.W}pt" height="${Lo.H}pt" style="z-index:3"><line x1="${x0.toFixed(2)}" y1="${y0.toFixed(2)}" x2="${x1.toFixed(2)}" y2="${y1.toFixed(2)}" stroke="#000" stroke-width="0.95"/></svg>`;
@@ -1908,9 +1910,9 @@ function buildFormPages(rec){
    const GEN_PH={Y51:"8",AF51:"205",AN51:"12",AV51:"60",W52:"1800",AH52:"0.35",GLT:"80",AR52:"OK",W53:"ON",AG53:"200",AO53:"150",GCT:"80",AY53:"OK",Z54:"25.5",AK54:"27.2",AQ54:"1.5",AZ54:"OK"};
    const it=(l,a,u)=>{if(!gtx)return `<span class="gi">${esc(l)}：<span style="visibility:hidden"><span class="gv">${esc(GEN_PH[a]||"")}</span>${u?`<span class="gu">${esc(u)}</span>`:""}</span></span>`;
      const t=val(a)||DASH;return `<span class="gi">${esc(l)}：<span class="gv">${esc(t)}</span>${u&&t!==DASH?`<span class="gu">${esc(u)}</span>`:""}</span>`};
-   const grp=(l,inner)=>`<span class="gi">${esc(l)}【${inner.join('<span class="gg"></span>')}】</span>`;
+   const grp=(l,inner,gap)=>`<span class="gi">${esc(l)}【${inner.join(`<span class="gg"${gap?` style="width:${gap}"`:""}></span>`)}】</span>`;
    const GEN_ROWS={51:[it("電圧確立時間","Y51","秒"),it("電圧AC","AF51","V"),it("負荷電流","AN51","A"),it("周波数","AV51","Hz")],
-    52:[it("回転数","W52","rpm"),grp("潤滑油",[it("圧力","AH52","MPa"),it("温度","GLT","℃"),it("量","AR52","")])],
+    52:[it("回転数","W52","rpm"),grp("潤滑油",[it("圧力","AH52","MPa"),it("温度","GLT","℃"),it("量","AR52","")],GEN_GAP52)],
     53:[it("ヒーター","W53",""),grp("燃料タンク",[it("容量","AG53","ℓ"),it("残量","AO53","ℓ")]),grp("冷却水",[it("温度","GCT","℃"),it("量","AY53","")])],
     54:[it("蓄電池電圧DC","Z54","V"),grp("蓄電池充電",[it("電圧","AK54","V"),it("電流","AQ54","A")]),it("蓄電池液量","AZ54","")]};
    const base=`font-feature-settings:'palt';font-size:${(GEN_FS*FORM_FS).toFixed(2)}pt;${fw}`;
@@ -1928,7 +1930,8 @@ function buildFormPages(rec){
   /* 記事欄：コンデンサ・絶縁監視・結果文は詰める／コメント1〜8は詰めない */
   {const ml=memoLines(x),ls=ml.all;
    const P=15.4,top=Lo.rowY[33]+2.5,fs=FL.fs*FORM_FS;
-   ls.forEach((s,i)=>{if(blank(s))return;const y=top+i*P;h+=`<div class="fb fit"${i===0&&s===ml.l2&&ml.l2alt?` data-alt="${esc(ml.l2alt)}"`:""} style="left:254.2pt;top:${y.toFixed(2)}pt;width:348.8pt;height:${P}pt;align-items:flex-end;font-size:${fs.toFixed(2)}pt;${fw}"><span>${esc(s)}</span></div>`})}
+   const GAP=5;  // v2-24：コンデンサ・絶縁監視装置の行と、その下（結果文など）のあいだ
+   ls.forEach((s,i)=>{if(blank(s))return;const y=top+i*P+(ml.eqN&&i>=ml.eqN?GAP:0)+(ml.resI>=0&&i>ml.resI?GAP:0);h+=`<div class="fb fit" style="left:254.2pt;top:${y.toFixed(2)}pt;width:348.8pt;height:${P}pt;align-items:flex-end;font-size:${fs.toFixed(2)}pt;${fw}"><span>${esc(s)}</span></div>`})}
   /* 発電装置【試運転】結果：1つの枠にまとめてまん中に */
   {const b=Lo.boxes.find(b=>b.a==="S49");const gt=(formValue("S49",x)||{}).t||"";
    h+=`<div class="fb" style="left:204.79pt;top:${b.y}pt;width:216.17pt;height:${b.h}pt;justify-content:center;align-items:center;letter-spacing:0.08em;font-size:${(FL.fs*FORM_FS).toFixed(2)}pt;${fw}"><span>${esc(gt+"発電装置【試運転】結果")}</span></div>`}
@@ -1953,7 +1956,6 @@ function fitForm(root){
   root.querySelectorAll(".fb.fit").forEach(el=>{
     const sp=el.firstElementChild;if(!sp)return;
     let fs=parseFloat(el.style.fontSize);let guard=0;
-    if(el.dataset.alt&&sp.offsetWidth>el.clientWidth-3)sp.textContent=el.dataset.alt;  // v2-23：小さくする前に、容量の数字も半角で試す
     while((sp.offsetWidth>el.clientWidth-3||sp.offsetHeight>el.clientHeight+1)&&fs>4.5&&guard++<30){fs-=0.5;el.style.fontSize=fs+"pt"}
   });
 }
